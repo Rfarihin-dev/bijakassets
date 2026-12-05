@@ -55,6 +55,13 @@ input { min-height: 38px; padding: 6px 9px; }
 input[id^="id-"] { font-family: var(--mono); font-size: 13px; }
 input[aria-invalid="true"] { border-color: #a05d36; background: #fffbf5; }
 .sample-note { margin-top: 8px; }
+.free-text-help { margin-top: 11px; color: var(--muted); font-size: 13px; }
+.free-text-help summary { color: var(--accent-dark); cursor: pointer; font-weight: 650; }
+.free-text-help p { margin: 5px 0; }
+#model-options { margin-top: 12px; }
+.source-reference { grid-column: 1 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.source-reference summary { cursor: pointer; }
+.source-reference p { margin: 3px 0 0; }
 .source-footer { background: #f8faf9; border-top: 1px solid var(--rule); padding: 15px 19px; border-radius: 0 0 8px 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .btn-primary, .btn-secondary { min-height: 39px; border-radius: 5px; font-weight: 650; font-size: 13px; padding: 8px 12px; white-space: nowrap; }
 .btn-primary { background: var(--accent); color: var(--white); border: 1px solid var(--accent); }

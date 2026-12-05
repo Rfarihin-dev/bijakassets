@@ -18,20 +18,80 @@ function parsePaste(text) {
   lines.forEach((raw, idx) => {
     if (raw.trim() === "") return;
     const parts = raw.split("|").map((p) => p.trim());
-    records.push({
-      line: idx + 1,
-      raw,
-      parts,
-      badFormat: parts.length !== 3,
-      id: parts[0] ?? "",
-      location: parts[1] ?? "",
-      status: parts[2] ?? "",
-      dup: false,
-      emptyId: false,
-      emptyLoc: false,
-      emptyStatus: false,
-    });
+    records.push(makeRecord(raw, idx + 1, parts, parts.length !== 3));
   });
+}
+
+function makeRecord(raw, line, parts, badFormat = false, extracted = false) {
+  return {
+    raw, line, parts, badFormat, extracted,
+    id: parts[0] ?? "", location: parts[1] ?? "", status: parts[2] ?? "",
+  };
+}
+
+function extractCommonNote(note) {
+  const asset = note.match(/\b(?:asset(?:\s+id)?[\s:#-]+)?((?:laptop|computer|desktop|monitor|printer|projector|projektor|komputer|pencetak|pc|tablet|kamera|router)\s*[-#]?\s*\d+[a-z]?)\b/i)
+    ?? note.match(/\b([a-z]{2,10}-\d+[a-z]?)\b/i);
+  const locations = note.matchAll(/\b((?:lab(?:oratory)?|makmal|room|bilik|block|blok|stor(?:e|eroom)?|level|aras)\s*[-#]?\s*[a-z]?\d+[a-z]?)\b/gi);
+  const location = Array.from(locations).find((match) => match[1].toLowerCase() !== asset?.[1].toLowerCase());
+  const statuses = [
+    [/\b(?:tak|tidak)\s+(?:berfungsi|hidup|boleh\s+(?:hidup|guna|on))\b|\b(?:not working|out of order|rosak|broken)\b|\bwon['’]?t\s+(?:turn on|start)\b/i, "Not working"],
+    [/\b(?:perlu\s+(?:diperiksa|semak|servis)|needs?\s+(?:inspection|repair|service))\b/i, "Needs inspection"],
+    [/\b(?:tak|tidak|bukan|not)\b/i, ""],
+    [/\b(?:working|functional|berfungsi|(?:masih\s+)?elok?|okay|ok|baik)\b/i, "Working"],
+  ];
+  return [asset?.[1] ?? "", location?.[1] ?? "", statuses.find(([pattern]) => pattern.test(note))?.[1] ?? ""];
+}
+
+function textLines(text) {
+  return text.split(/\r?\n/).map((raw, index) => ({ raw, line: index + 1 })).filter(({ raw }) => raw.trim());
+}
+
+function showDrafts(lines, parts, message) {
+  records.length = 0;
+  lines.forEach(({ raw, line }, index) => records.push(makeRecord(raw, line, parts[index], false, true)));
+  showExtractionMessage(lines.length ? message : "Enter at least one note to extract.");
+  renderReview();
+}
+
+function showExtractionMessage(message) {
+  el("extract-message").textContent = message;
+  el("extract-message").hidden = !message;
+}
+
+async function extractWithModel() {
+  const source = el("paste-area").value;
+  const lines = textLines(source);
+  const code = el("model-code").value.trim();
+  if (!lines.length || !code) {
+    showExtractionMessage("Enter your notes and an ILMU access code.");
+    return;
+  }
+  const button = el("btn-model");
+  button.disabled = true;
+  showExtractionMessage("ILMU is reading your notes…");
+  try {
+    const response = await fetch("/api/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: lines.map(({ raw }) => raw), code }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error(response.status === 403 ? "The ILMU access code was not accepted." : response.status === 413 ? "Try a shorter batch, up to 20 lines and 4,000 characters." : "ILMU could not extract these notes. Try local extraction or enter the fields manually.");
+    const { rows } = await response.json();
+    if (!Array.isArray(rows) || rows.length !== lines.length || rows.some((row) => !Array.isArray(row) || row.length !== 3 || row.some((value) => typeof value !== "string"))) {
+      throw new Error("ILMU returned an incomplete draft. Try local extraction or enter the fields manually.");
+    }
+    if (el("paste-area").value !== source) {
+      showExtractionMessage("Your notes changed. Run extraction again to review the current text.");
+      return;
+    }
+    showDrafts(lines, rows, "ILMU AI draft. Check each row against its original note.");
+  } catch (error) {
+    showExtractionMessage(error.name === "TimeoutError" ? "ILMU took too long. Try local extraction or try again." : error instanceof TypeError ? "Could not reach ILMU. Try local extraction or try again." : error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function normalizeId(v) {
@@ -261,6 +321,16 @@ function renderRecords() {
       mk("id", "Asset ID");
       mk("location", "Location");
       mk("status", "Status");
+      if (r.extracted) {
+        const source = document.createElement("details");
+        source.className = "source-reference";
+        const label = document.createElement("summary");
+        label.textContent = "Original note";
+        const note = document.createElement("p");
+        note.textContent = r.raw;
+        source.append(label, note);
+        fields.appendChild(source);
+      }
     }
 
     card.appendChild(fields);
@@ -272,6 +342,11 @@ function renderRecords() {
 
 function parseAndRender() {
   parsePaste(el("paste-area").value);
+  showExtractionMessage("");
+  renderReview();
+}
+
+function renderReview() {
   el("results").hidden = records.length === 0;
   el("empty-ledger").hidden = records.length > 0;
   renderSummary();
@@ -283,6 +358,17 @@ function parseAndRender() {
 }
 
 el("btn-parse").addEventListener("click", parseAndRender);
+el("btn-extract").addEventListener("click", () => {
+  const lines = textLines(el("paste-area").value);
+  showDrafts(lines, lines.map(({ raw }) => extractCommonNote(raw)), "Local draft. Check extracted fields and fill in anything missing.");
+});
+el("btn-model").addEventListener("click", extractWithModel);
+fetch("/api/extract").then((response) => response.ok ? response.json() : null).then((config) => {
+  if (config?.available) {
+    el("model-options").hidden = false;
+    el("privacy-note").textContent = "Local extraction stays in this browser.";
+  }
+}).catch(() => {});
 
 el("btn-sample").addEventListener("click", () => {
   el("paste-area").value = SAMPLE_DATA;

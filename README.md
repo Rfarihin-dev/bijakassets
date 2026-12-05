@@ -55,3 +55,9 @@ This sample intentionally contains two records with the same ID (`lab-014`, lett
 
 - [IBM Carbon data table guidance](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines) informed the placement of the review toolbar.
 - [GOV.UK error summary guidance](https://design-system.service.gov.uk/components/error-summary/) informed the pairing of summary counts with inline messages.
+
+## Free-text notes
+
+Choose **Extract from text** to review draft rows from common Malay and English inspection notes, one asset per line. For example, `Laptop 14 dekat Lab 2 masih elo` yields `Laptop 14`, `Lab 2`, and `Working`. The local parser handles common asset labels, numbered locations, and status phrases. It leaves unrecognized fields blank. Open **Original note** on any draft row to compare it with the source.
+
+An optional ILMU model handles more varied notes. The hosted demo defaults to local extraction. To enable the separate ILMU action, set `ILMU_API_KEY` (a runtime API key), `ILMU_MODEL` (an available model that supports JSON mode), and `ILMU_EXTRACT_CODE` (a private access code of at least 16 characters) in the server environment, then redeploy. Share the access code only with authorized testers. The app sends notes to ILMU only when a user explicitly selects the ILMU action. Keep personal and internal records out of provider requests.
