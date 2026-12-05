@@ -88,17 +88,30 @@ export function readUpdate(line) {
   const parts = line.split(line.includes("|") ? "|" : ",").map(clean);
   if (/^\d{1,3}[.)]?$/.test(parts[0]) && parts.length >= 5) parts.shift();
   const idIndex = parts.findIndex(isRegistration);
-  if (idIndex > 1 || idIndex === -1) return null;
-  const [id, className, ...tail] = parts.slice(idIndex);
-  if (!className && !tail.some(Boolean) && idIndex === 0) return null;
-  const semIndex = tail.findIndex((part) => /^(?:sem(?:ester)?\s*[:=]?\s*)\d{1,2}$/i.test(part) || /^\d{1,2}$/.test(part));
-  const explicitSemester = semIndex === -1 ? "" : tail.splice(semIndex, 1)[0].match(/\d+$/)[0];
-  return { id, name: idIndex === 1 ? parts[0] : "", className: className ?? "", semester: explicitSemester || suggestedSemester(className), position: tail.filter(Boolean).join(", ") };
+  if (!parts[0] || parts.length < 2) return null;
+  const legacy = idIndex === 1 && parts.length >= 3;
+  const target = legacy ? parts[1] : parts[0];
+  const update = { id: isRegistration(target) ? target : "", target, name: legacy ? parts[0] : "", className: "", semester: "", position: "" };
+  const position = [];
+  for (const part of parts.slice(legacy ? 2 : 1).filter(Boolean)) {
+    const named = part.match(/^(name|nama|class|kelas|sem(?:ester)?|position|jawatan)\s*[:=]\s*(.+)$/i);
+    if (named) {
+      const label = named[1].toLowerCase();
+      const field = /^(name|nama)$/.test(label) ? "name" : /^(class|kelas)$/.test(label) ? "className" : label.startsWith("sem") ? "semester" : "position";
+      if (field === "semester" && !/^\d{1,2}$/.test(named[2])) return null;
+      update[field] = named[2];
+    } else if (/^[A-Z]{2,6}[1-9][A-Z]$/i.test(part)) update.className = part.toUpperCase();
+    else if (/^(?:sem(?:ester)?\s*)?\d{1,2}$/i.test(part)) update.semester = part.match(/\d+$/)[0];
+    else position.push(part);
+  }
+  update.position ||= position.join(", ");
+  return keys.some((key) => key !== "id" && update[key]) ? update : null;
 }
 
 function isRegistration(value) {
   const key = identity(value);
-  return /^[A-Z0-9-]{4,28}$/.test(key) && /[A-Z]/.test(key) && /\d/.test(key);
+  return /^[A-Z0-9-]{4,28}$/.test(key) && /[A-Z]/.test(key) && /\d/.test(key)
+    && !/^[A-Z]{2,6}[1-9][A-Z]$/.test(key);
 }
 
 export function proposeUpdates(text, members) {
@@ -109,18 +122,41 @@ export function proposeUpdates(text, members) {
   }
   const lines = text.split(/\r?\n/).map((line, index) => ({ line: index + 1, update: clean(line) })).filter((entry) => entry.update);
   const parsed = lines.map(({ line, update }) => ({ line, parsed: readUpdate(update) }));
-  const duplicates = idCounts(parsed.flatMap(({ parsed: update }) => update ? [update] : []));
-  return parsed.map(({ line, parsed: update }) => {
+  const normalizedName = (value) => clean(value).normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
+  const resolved = parsed.map(({ line, parsed: update }) => {
     if (!update) return { line, error: "Could not read this update." };
-    const id = identity(update.id);
-    const matches = byId.get(id) ?? [];
-    if (duplicates.get(id) > 1) return { line, error: "This registration number appears in more than one update." };
-    if (matches.length !== 1) return { line, error: matches.length ? "This registration number matches multiple rows. Edit the right row directly." : "No matching registration number. Check the number or add the member manually." };
+    const query = normalizedName(update.target);
+    const exact = update.id ? [] : members.filter((m) => normalizedName(m.name) === query);
+    const matches = update.id ? (byId.get(identity(update.id)) ?? []) : exact.length ? exact
+      : members.filter((m) => normalizedName(m.name).startsWith(query + " "));
+    if (matches.length !== 1) return { line, error: matches.length ? "Multiple members match. Use the registration number or edit the right row directly." : "No member matches. Check the name or registration number." };
     const member = matches[0];
     const changes = keys.filter((key) => key !== "id" && update[key] && update[key] !== member[key])
       .map((key) => ({ key, before: member[key], after: update[key] }));
     return { line, member, changes };
   });
+  const counts = new Map();
+  for (const { member } of resolved) if (member) counts.set(member, (counts.get(member) ?? 0) + 1);
+  return resolved.map((entry) => counts.get(entry.member) > 1
+    ? { line: entry.line, error: "More than one update matches this member. Combine the changes on one line." } : entry);
+}
+
+export function readPhotoText(text) {
+  const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
+  const updates = [];
+  const members = [];
+  for (const line of lines) {
+    const id = line.match(/\b(?:\d{2}[A-Z]{3}\d{2}[A-Z]\d{3,5}|DEMO\d{3,})\b/i);
+    if (!id) continue;
+    const name = clean(line.slice(0, id.index).replace(/^\d{1,3}[.)]?\s+/, "").replace(/[|,;]+\s*$/, ""));
+    const after = line.slice(id.index + id[0].length).replace(/^[\s|,;]+/, "");
+    const cls = after.match(/^([A-Z]{2,6}[1-9][A-Z])\b/i);
+    const className = cls?.[1].toUpperCase() ?? "";
+    const position = clean(after.slice(cls?.[0].length ?? 0).replace(/^[\s|,;]+/, ""));
+    if (className || position) updates.push([id[0], className, position].filter(Boolean).join(" | "));
+    if (name) members.push({ name, id: id[0], className, semester: suggestedSemester(className), position });
+  }
+  return { updates, members };
 }
 
 export function makeExport(XLSX, members) {

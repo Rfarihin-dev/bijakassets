@@ -36,3 +36,26 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .roster-footer { margin: 0; border-bottom: 0; }
 @media (max-width: 920px) { .roster-workspace { grid-template-columns: 1fr; } .roster-sidebar { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; } }
 @media (max-width: 580px) { .roster-sidebar { grid-template-columns: 1fr; } .roster-table { margin-inline: 0; } }
+.roster-brand-mark { margin-right: 10px; }
+#ledger-home { min-width: 0; }
+.ledger-actions, .scan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.ledger-actions { justify-content: flex-end; }
+.roster-table th:first-child { width: 26%; }
+.roster-table th:nth-child(2) { width: 18%; }
+.roster-table th:nth-child(3), .roster-table th:nth-child(4) { width: 10%; }
+.roster-table th:last-child { width: 70px; }
+.roster-table textarea { font: inherit; font-size: 13px; line-height: 1.3; min-height: 38px; resize: vertical; padding: 6px; field-sizing: content; }
+.roster-table .remove-member { color: #963e2e; margin-top: 5px; }
+.undo-box { padding: 9px 17px; display: flex; align-items: center; gap: 9px; background: var(--warn-bg); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.full-table { inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: clamp(6px, 2vw, 24px); margin: 0; border: 0; background: var(--paper); color: var(--ink); }
+.full-table::backdrop { background: var(--navy); }
+.full-table .roster-ledger { min-width: 0; }
+.full-table .ledger-heading { position: sticky; top: 0; z-index: 2; background: white; }
+.full-table .roster-table textarea { min-height: 45px; }
+.photo-body .hint:first-child { margin-top: 0; margin-bottom: 8px; }
+.photo-picker { display: none; }
+#roster-photo { padding: 7px; font-size: 13px; }
+#roster-photo::file-selector-button { font: inherit; font-weight: 650; padding: 5px 8px; background: #edf2ef; color: var(--ink); border: 1px solid var(--rule); border-radius: 3px; cursor: pointer; margin-right: 6px; }
+#scan-review { margin-top: 11px; }
+#scan-text { min-height: 90px; margin: 4px 0 8px; }
+@media (max-width: 520px) { .full-table .panel-heading { padding-inline: 10px; } .full-table .roster-table { max-height: 65dvh; } }

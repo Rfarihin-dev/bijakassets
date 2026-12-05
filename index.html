@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#182834">
   <title>BijakAssets — Committee roster</title>
+  <link rel="icon" href="brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="roster.css">
   <script type="module" src="roster.js"></script>
 </head>
 <body>
   <header class="masthead"><div class="masthead-inner">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Bijak<span>Assets</span></div>
+    <div class="brand"><img class="roster-brand-mark" src="brand.svg" alt="" width="35" height="35">Bijak<span>Assets</span></div>
     <a class="masthead-label" href="inventory.html">Equipment inventory</a>
   </div></header>
   <main class="page roster-page">
@@ -31,19 +32,37 @@
           </div>
         </section>
         <section class="panel" aria-labelledby="updates-heading">
-          <header class="panel-heading"><h2 id="updates-heading">Batch updates</h2></header>
+          <header class="panel-heading"><h2 id="updates-heading">Quick updates</h2></header>
           <div class="source-body">
             <label for="updates">Paste one update per line</label>
-            <p class="hint" id="update-format">Registration no., Class, Position. Optional: name first and <code>sem=4</code> after class.</p>
-            <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="DEMO001, ABC4A, Setiausaha" disabled></textarea>
+            <p class="hint" id="update-format">Enter a registration number or the start of a name, then the field to change. For semester, use <code>sem=4</code>.</p>
+            <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="DEMO001, ABC4A&#10;Member B, Setiausaha" disabled></textarea>
             <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
             <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
           </div>
         </section>
+        <section class="panel" aria-labelledby="scan-heading">
+          <header class="panel-heading"><h2 id="scan-heading">Scan paper list</h2></header>
+          <div class="source-body photo-body">
+            <p class="hint">Choose a clear photo of the printed list. Review the recognized text before using it.</p>
+            <label class="photo-picker" for="roster-photo">Scan photo</label>
+            <input id="roster-photo" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" aria-label="Scan photo">
+            <p id="scan-status" class="hint" role="status" hidden></p>
+            <div id="scan-review" hidden>
+              <label for="scan-text">Recognized text</label>
+              <textarea id="scan-text" rows="5" spellcheck="false"></textarea>
+              <div class="scan-actions">
+                <button id="stage-photo-updates" class="btn-secondary" type="button">Preview scanned updates</button>
+                <button id="create-photo-roster" class="btn-secondary" type="button">Create draft roster</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
-      <section class="panel ledger roster-ledger" aria-labelledby="roster-heading">
-        <header class="panel-heading ledger-heading"><div><h2 id="roster-heading">Review roster</h2><p id="roster-count">No workbook open</p></div><button id="download" type="button" class="btn-primary" disabled>Export Excel</button></header>
+      <div id="ledger-home"><section id="roster-ledger" class="panel ledger roster-ledger" aria-labelledby="roster-heading">
+        <header class="panel-heading ledger-heading"><div><h2 id="roster-heading">Review roster</h2><p id="roster-count">No workbook open</p></div><div class="ledger-actions"><button id="table-view" type="button" class="btn-secondary" aria-expanded="false">Full table</button><button id="download" type="button" class="btn-primary" disabled>Export Excel</button></div></header>
         <p id="roster-message" role="status" class="roster-message" hidden></p>
+        <div id="undo-box" class="undo-box" hidden><span>Member removed from this draft.</span><button id="undo-delete" type="button" class="text-button">Undo</button></div>
         <div id="roster-tools" class="roster-tools" hidden>
           <div class="roster-actions">
             <div><label for="search">Find a member</label><input id="search" type="search" placeholder="Name or registration number"></div>
@@ -56,7 +75,7 @@
         </div>
         <div class="roster-table" role="region" aria-label="Editable roster" tabindex="0">
           <table>
-            <thead><tr><th scope="col">Name</th><th scope="col">Registration no.</th><th scope="col">Class</th><th scope="col">Semester</th><th scope="col">Position / committee</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">Registration no.</th><th scope="col">Class</th><th scope="col">Semester</th><th scope="col">Position / committee</th><th scope="col">Action</th></tr></thead>
             <tbody id="roster-rows"></tbody>
           </table>
         </div>
@@ -66,8 +85,9 @@
           <p id="empty-hint">Choose an Excel file or try the fictional example.</p>
         </div>
         <p id="roster-footer" class="hint roster-footer" hidden>Exports a new workbook for this worksheet. Your source file stays as it is.</p>
-      </section>
+      </section></div>
     </div>
   </main>
+  <dialog id="full-table" class="full-table" aria-label="Full roster table"></dialog>
 </body>
 </html>

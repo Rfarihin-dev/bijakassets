@@ -1,4 +1,5 @@
-import { keys, clean, identity, roleKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport } from "./roster-data.js";
+import { keys, clean, identity, roleKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
+import { scanPhoto } from "./roster-scan.js";
 
 const el = (id) => document.getElementById(id);
 const labels = { name: "Name", id: "Registration number", className: "Class", semester: "Semester", position: "Position / committee" };
@@ -13,6 +14,7 @@ let proposals = [];
 let dirty = false;
 let importVersion = 0;
 let xlsxReady;
+let deleted = null;
 const data = () => selected?.members ?? [];
 
 function getXLSX() {
@@ -81,7 +83,8 @@ function renderRows() {
     const tr = list.insertRow();
     for (const key of keys) {
       const td = tr.insertCell();
-      const input = document.createElement("input");
+      const input = document.createElement(key === "name" || key === "position" ? "textarea" : "input");
+      if (input.tagName === "TEXTAREA") input.rows = 2;
       input.value = member[key];
       input.maxLength = 180;
       input.spellcheck = false;
@@ -110,6 +113,23 @@ function renderRows() {
         td.append(hint);
       }
     }
+    const actions = tr.insertCell();
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-button remove-member";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", "Delete member, row " + (index + 1));
+    remove.addEventListener("click", () => {
+      const sourceIndex = data().indexOf(member);
+      selected.members.splice(sourceIndex, 1);
+      deleted = { sheet: selected, member, sourceIndex };
+      el("undo-box").hidden = false;
+      dirty = true;
+      clearPreview();
+      renderRows();
+      el("undo-delete").focus();
+    });
+    actions.append(remove);
   }
   el("roster-empty").hidden = members.length > 0;
   el("empty-title").textContent = selected ? (query ? "No matching members" : "This worksheet has no members") : "Open a CCJP roster to get started";
@@ -123,11 +143,13 @@ function selectSheet(index) {
   el("updates").value = "";
   el("order").value = selected.order.join("\n");
   clearPreview();
+  el("undo-box").hidden = deleted?.sheet !== selected;
   renderRows();
 }
 
 function loadSheets(next, label) {
   sheets = next;
+  deleted = null;
   dirty = false;
   const picker = el("sheet");
   picker.replaceChildren(...sheets.map(({ name }, index) => new Option(name, String(index))));
@@ -183,18 +205,19 @@ el("sheet").addEventListener("change", () => {
 });
 el("search").addEventListener("input", renderRows);
 el("updates").addEventListener("input", clearPreview);
-el("preview-updates").addEventListener("click", () => {
+function previewUpdates() {
   proposals = proposeUpdates(el("updates").value, data());
   el("change-preview").hidden = !proposals.length;
   el("changes").replaceChildren(...proposals.map((proposal) => {
     const item = document.createElement("li");
     const details = proposal.error || (proposal.changes.length ? proposal.changes.map(({ key, before, after }) => labels[key] + ": " + (before || "blank") + " → " + after).join(" · ") : "No change.");
-    item.textContent = "Line " + proposal.line + " · " + details;
+    item.textContent = "Line " + proposal.line + " · " + (proposal.member ? proposal.member.name + " · " : "") + details;
     return item;
   }));
   el("apply").disabled = !proposals.some((item) => item.changes?.length);
   if (!proposals.length) message("Paste an update first.", true);
-});
+}
+el("preview-updates").addEventListener("click", previewUpdates);
 el("apply").addEventListener("click", () => {
   let count = 0;
   for (const { member, changes } of proposals) {
@@ -226,7 +249,81 @@ el("add").addEventListener("click", () => {
   clearPreview();
   dirty = true;
   renderRows();
-  el("roster-rows").querySelector("input")?.focus();
+  el("roster-rows").querySelector('[data-key="name"]')?.focus();
+});
+el("undo-delete").addEventListener("click", () => {
+  if (deleted?.sheet !== selected) return;
+  selected.members.splice(Math.min(deleted.sourceIndex, data().length), 0, deleted.member);
+  deleted = null;
+  el("undo-box").hidden = true;
+  clearPreview();
+  renderRows();
+  message("Member restored to the draft.");
+  el("search").focus();
+});
+
+const fullTable = el("full-table");
+el("table-view").addEventListener("click", () => {
+  if (fullTable.open) {
+    fullTable.close();
+  } else {
+    fullTable.append(el("roster-ledger"));
+    fullTable.showModal();
+    el("table-view").textContent = "Exit full table";
+    el("table-view").setAttribute("aria-expanded", "true");
+    el("table-view").focus();
+  }
+});
+fullTable.addEventListener("close", () => {
+  el("ledger-home").append(el("roster-ledger"));
+  el("table-view").textContent = "Full table";
+  el("table-view").setAttribute("aria-expanded", "false");
+  el("table-view").focus();
+});
+
+function scanStatus(text) {
+  const status = el("scan-status");
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+el("roster-photo").addEventListener("change", async ({ target }) => {
+  const file = target.files[0];
+  target.value = "";
+  if (!file) return;
+  target.disabled = true;
+  el("scan-review").hidden = true;
+  el("scan-text").value = "";
+  scanStatus("Preparing photo scanner…");
+  try {
+    const text = await scanPhoto(file, scanStatus);
+    el("scan-text").value = text.trim();
+    el("scan-review").hidden = false;
+    scanStatus(text.trim() ? "Check spelling and registration numbers before continuing." : "No text found. Try a clear, straight photo with good lighting.");
+  } catch (error) {
+    scanStatus(error.message || "Could not read this photo.");
+  } finally {
+    target.disabled = false;
+  }
+});
+
+el("stage-photo-updates").addEventListener("click", () => {
+  if (!selected) { scanStatus("Open an Excel roster first, or create a draft from this photo."); return; }
+  const { updates } = readPhotoText(el("scan-text").value);
+  if (!updates.length) { scanStatus("No update rows matched the expected registration number format. Correct the text and try again."); return; }
+  el("updates").value = [el("updates").value.trim(), ...updates].filter(Boolean).join("\n");
+  previewUpdates();
+  scanStatus(updates.length + " scanned rows sent to the update preview. Check the preview before applying.");
+});
+
+el("create-photo-roster").addEventListener("click", () => {
+  const { members } = readPhotoText(el("scan-text").value);
+  if (!members.length) { scanStatus("No rows contained both a name and a recognizable registration number."); return; }
+  if (!canReplace()) return;
+  ++importVersion;
+  loadSheets([{ name: "Scanned roster", members, order: positionOrder(members) }], "Draft from photo · " + members.length + " rows");
+  dirty = true;
+  message("Photo draft created. Compare names, numbers and positions with the original before exporting.");
 });
 el("download").addEventListener("click", async () => {
   if (data().some(({ name, id }) => !name || !id)) {
