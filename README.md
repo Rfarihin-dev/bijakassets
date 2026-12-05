@@ -1,65 +1,65 @@
-# Semak Aset (MVP)
+# BijakAssets — Asset Check (MVP)
 
-Alat semakan catatan pemeriksaan aset yang berjalan sepenuhnya dalam pelayar — tiada akaun, backend, telemetri, atau penghantaran data melalui rangkaian. Dibina untuk pembantu IT / penjaga inventori untuk menyemak dan membetulkan catatan selepas pemeriksaan peralatan, kemudian mengeksport CSV.
+A browser-only tool for reviewing equipment inspection notes — no account, backend, telemetry, or network transfer. Built for IT assistants / inventory keepers to review and fix records after inspecting equipment, then export a CSV. Tagline: "Check equipment records before exporting to Excel."
 
-## Cara buka
+## How to open
 
-Buka `index.html` terus dalam pelayar (klik dua kali fail), atau jalankan pelayan statik ringkas:
+Open `index.html` directly in a browser (double-click the file), or run a simple static server:
 
 ```
 python -m http.server 8000
-# kemudian buka http://localhost:8000
+# then open http://localhost:8000
 ```
 
-## Format input
+## Input format
 
-Satu rekod setiap baris:
-
-```
-ID Aset | Lokasi | Status
-```
-
-- Baris kosong diabaikan; nombor baris asal setiap rekod dipaparkan dan dikekalkan.
-- Baris dengan pemisah yang salah ditandakan "Format salah" — anda boleh edit semula teks asal tanpa kehilangan catatan.
-- Isu yang dikesan: ID kosong, ID bertindih (banding selepas trim & tanpa kira huruf besar/kecil), lokasi kosong, status kosong, format salah. Rekod tidak pernah digabung atau dibuang secara automatik.
-
-## Eksport CSV
-
-Butang **Eksport CSV** hanya aktif apabila ada rekod dan semua isu selesai. CSV menggunakan header `ID Aset,Lokasi,Status`, nilai dipetungi dengan betul, BOM UTF-8 untuk Excel, dan nilai yang menyerupai formula (`=`, `+`, `-`, `@`, tab) diberi awalan `'` supaya Excel tidak menafsirkannya sebagai formula. Urutan rekod dikekalkan.
-
-## Data contoh
-
-Butang **Guna data contoh** memuatkan:
+One record per line:
 
 ```
-LAB-014 | Makmal 2 | Berfungsi
-lab-014 | Makmal 3 | Perlu diperiksa
-LAB-016 | | Berfungsi
+Asset ID | Location | Status
 ```
 
-Contoh ini sengaja mengandungi dua rekod dengan ID yang sama (`lab-014`, tidak kira huruf besar/kecil) dan satu lokasi kosong (LAB-016). Selepas pembetulan, ketiga-tiga rekod boleh dieksport.
+- Blank lines are ignored; each record's original line number is shown and preserved.
+- Lines with a wrong separator are flagged "Wrong format" — you can re-edit the original text without losing the note.
+- Detected issues: empty asset ID, duplicate IDs (compared after trimming & case-insensitively), empty location, empty status, wrong format. Records are never merged or removed automatically.
 
-## Batas data
+## CSV export
 
-- Semua pemprosesan dalam pelayar; tidak ada simpanan kekal — tutup tab dan data hilang.
-- Tiada had saiz dikuatkuasakan, tetapi alat ini direka untuk senarai catatan pemeriksaan biasa (ratusan baris), bukan beribu-ribu.
-- Eksport CSV sahaja; tiada import fail.
+The **Export CSV** button is enabled only when there are records and all issues are resolved. The downloaded file is named `bijakassets.csv` and uses the header `Asset ID,Location,Status`, quotes values correctly, includes a UTF-8 BOM for Excel, and prefixes values that look like formulas (`=`, `+`, `-`, `@`, tab) with `'` so Excel won't interpret them as formulas. Record order is preserved.
 
-## Ujian yang telah dijalankan (Node sandbox; semakan browser oleh Codex)
+## Sample data
 
-- Data contoh: ringkasan menunjukkan **2 rekod bertindih** (lab-014, tanpa kira huruf besar/kecil) dan 1 lokasi kosong; eksport disekat.
-- Aliran P0: selepas pengguna ubah ID baris 2 ke `LAB-015` dan isi lokasi baris 3, semua isu sifar dan eksport dibuka — nilai edisi tidak lagi ditulis balik oleh `revalidate()` (pembetulan P0).
-- Tanda ralat berkemas kini secara langsung pada kedua-dua rekod ID bertindih tanpa membina semula DOM (fokus menaip kekal).
-- ID literal seperti `constructor` dikira dengan Map, bukan objek biasa.
-- Baris format salah: ditandakan dengan teks asal + nombor baris; pembetulan melalui medan "Betulkan baris ini" mengemas kini ID/lokasi/status dan boleh diteruskan.
-- CSV: koma, tanda petik, aksara Unicode (BOM UTF-8), dan nilai seperti `=SUM(A1:A2)` dilindungi daripada tafsiran formula Excel.
+The **Use sample data** button loads:
 
-## Belum siap / belum diuji dalam pelayar sebenar
+```
+LAB-014 | Lab 2 | Working
+lab-014 | Lab 3 | Needs inspection
+LAB-016 | | Working
+```
 
-- Muat turun CSV end-to-end dan paparan bilangan eksport dalam UI — Codex akan mengulang ujian browser dan memuat turun CSV.
-- Navigasi keyboard, lebar telefon vs desktop — disediakan dalam CSS/ARIA tetapi belum disahkan secara visual.
-- Penyimpanan draf tempatan (localStorage), ujian automatik (unit/E2E).
+This sample intentionally contains two records with the same ID (`lab-014`, letter case ignored) and one empty location (LAB-016). After fixing the issues, all three records can be exported.
 
-## Fail yang diubah
+## Data limits
 
-- `index.html` (baru), `styles.css` (baru), `app.js` (baru), `README.md` (baru).
+- All processing happens in the browser; there is no persistent storage — close the tab and the data is gone.
+- No size limit is enforced, but the tool is designed for typical inspection note lists (hundreds of lines), not thousands.
+- CSV export only; there is no file import.
+
+## Tests performed (Node sandbox; browser check by Codex)
+
+- Sample data: the summary shows **2 duplicate records** (lab-014, letter case ignored) and 1 empty location; export is blocked.
+- P0 flow: after the user changes row 2's ID to `LAB-015` and fills row 3's location, all issues are zero and export is enabled — edits are no longer overwritten by `revalidate()` (P0 fix).
+- Error flags update live on both records of a duplicate ID pair without rebuilding the DOM (typing focus is preserved).
+- Literal IDs like `constructor` are counted with a Map, not a plain object.
+- Wrong-format lines: flagged with the original text + line number; fixing via the "Fix this line" field updates ID/location/status and can proceed.
+- CSV: commas, quotes, Unicode characters (UTF-8 BOM), and values like `=SUM(A1:A2)` are protected from Excel formula interpretation.
+
+## Not done yet / not yet tested in a real browser
+
+- End-to-end CSV download and the exported-count confirmation in the UI — Codex will repeat the browser test and download the CSV.
+- Keyboard navigation, mobile vs desktop widths — provided in CSS/ARIA but not yet visually confirmed.
+- Local draft storage (localStorage), automated tests (unit/E2E).
+
+## Files changed
+
+- `index.html` (new), `styles.css` (new), `app.js` (new), `README.md` (new).

@@ -1,47 +1,48 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Semak Aset</title>
+<title>BijakAssets</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main class="page">
   <header class="page-header">
-    <h1>Semak Aset</h1>
-    <p class="lede">Tampal catatan pemeriksaan peralatan anda di bawah, semak rekod satu persatu, kemudian eksport CSV. Semuanya diproses dalam pelayar ini — tiada data dihantar ke internet.</p>
+    <p class="wordmark">BijakAssets</p>
+    <h1>Asset Check</h1>
+    <p class="lede">Check equipment records before exporting to Excel. Paste your inspection notes below, review each record one by one, then export a CSV. Everything is processed in this browser — no data is sent over the internet.</p>
   </header>
 
   <section class="card paste-card" aria-labelledby="paste-heading">
-    <h2 id="paste-heading">Tampal catatan</h2>
-    <p class="hint">Satu rekod setiap baris, format: <code>ID Aset | Lokasi | Status</code></p>
-    <label for="paste-area">Catatan pemeriksaan</label>
-    <textarea id="paste-area" rows="6" placeholder="LAB-014 | Makmal 2 | Berfungsi"></textarea>
+    <h2 id="paste-heading">Paste your notes</h2>
+    <p class="hint">One record per line, in the format: <code>Asset ID | Location | Status</code></p>
+    <label for="paste-area">Inspection notes</label>
+    <textarea id="paste-area" rows="6" placeholder="LAB-014 | Lab 2 | Working"></textarea>
     <div class="paste-actions">
-      <button id="btn-parse" type="button" class="btn-primary">Semak rekod</button>
-      <button id="btn-sample" type="button" class="btn-secondary">Guna data contoh</button>
+      <button id="btn-parse" type="button" class="btn-primary">Check records</button>
+      <button id="btn-sample" type="button" class="btn-secondary">Use sample data</button>
     </div>
-    <p class="sample-note" id="sample-note" hidden>Data contoh dimuatkan: dua rekod berkongsi ID <strong>lab-014</strong> dan satu lokasi kosong (LAB-016). Betulkan isu ini untuk membolehkan eksport.</p>
+    <p class="sample-note" id="sample-note" hidden>Sample data loaded: two records share the ID <strong>lab-014</strong> and one location is empty (LAB-016). Fix these issues to enable export.</p>
   </section>
 
   <section class="results" id="results" hidden>
     <div class="summary card" aria-live="polite">
-      <h2>Ringkasan isu</h2>
+      <h2>Issue summary</h2>
       <ul class="issue-list">
-        <li id="issue-dup"><span class="badge badge-dup">ID bertindih</span> <span id="dup-count">0</span> rekod</li>
-        <li id="issue-empty-loc"><span class="badge badge-empty">Lokasi kosong</span> <span id="empty-loc-count">0</span> rekod</li>
-        <li id="issue-empty-status"><span class="badge badge-empty">Status kosong</span> <span id="empty-status-count">0</span> rekod</li>
-        <li id="issue-empty-id"><span class="badge badge-empty">ID kosong</span> <span id="empty-id-count">0</span> rekod</li>
-        <li id="issue-bad-format"><span class="badge badge-format">Format salah</span> <span id="bad-format-count">0</span> baris</li>
+        <li id="issue-dup"><span class="badge badge-dup">Duplicate ID</span> <span id="dup-count">0</span></li>
+        <li id="issue-empty-loc"><span class="badge badge-empty">Empty location</span> <span id="empty-loc-count">0</span></li>
+        <li id="issue-empty-status"><span class="badge badge-empty">Empty status</span> <span id="empty-status-count">0</span></li>
+        <li id="issue-empty-id"><span class="badge badge-empty">Empty asset ID</span> <span id="empty-id-count">0</span></li>
+        <li id="issue-bad-format"><span class="badge badge-format">Wrong format</span> <span id="bad-format-count">0</span></li>
       </ul>
       <p id="export-status" class="export-status"></p>
-      <button id="btn-export" type="button" class="btn-primary">Eksport CSV</button>
+      <button id="btn-export" type="button" class="btn-primary">Export CSV</button>
       <p id="export-confirm" class="export-confirm" role="status"></p>
     </div>
 
     <div class="records card">
-      <h2>Rekod</h2>
+      <h2>Records</h2>
       <div id="record-list"></div>
     </div>
   </section>
