@@ -2,81 +2,70 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#182834">
-  <title>BijakAssets — Inventory review</title>
+  <title>BijakAssets — Committee roster</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="roster.css">
+  <script type="module" src="roster.js"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="masthead-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Bijak<span>Assets</span></div>
-      <span class="masthead-label">Inventory tools</span>
-    </div>
-  </header>
-
-  <main class="page">
+  <header class="masthead"><div class="masthead-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Bijak<span>Assets</span></div>
+    <a class="masthead-label" href="inventory.html">Equipment inventory</a>
+  </div></header>
+  <main class="page roster-page">
     <header class="page-header">
-      <h1>Inventory review</h1>
-      <p>Turn equipment inspection notes into a clean CSV for Excel.</p>
+      <h1>Committee roster</h1>
+      <p>Review changes to classes and positions, then export an updated CCJP list.</p>
     </header>
-
-    <div class="workspace">
-      <section class="panel source-panel" aria-labelledby="paste-heading">
-        <header class="panel-heading">
-          <h2 id="paste-heading">Source notes</h2>
-          <button id="btn-sample" type="button" class="text-button">Use sample data</button>
-        </header>
-        <div class="source-body">
-          <label for="paste-area">Inspection notes</label>
-          <p class="hint" id="format-help">One line per asset. Separate fields with <code>|</code>.</p>
-          <textarea id="paste-area" rows="8" spellcheck="false" aria-describedby="format-help" placeholder="LAB-014 | Lab 2 | Working&#10;LAB-015 | Lab 3 | Needs inspection"></textarea>
-          <details class="free-text-help">
-            <summary>Using informal notes?</summary>
-            <p>Write one asset per line, for example <strong>Laptop 14 dekat Lab 2 masih elo</strong>, then select Extract from text.</p>
-            <div id="model-options" hidden>
-              <label for="model-code">ILMU access code</label>
-              <input id="model-code" type="password" autocomplete="off" aria-describedby="model-note">
-              <p id="model-note">Only use approved notes. This action sends them to ILMU for processing.</p>
-              <button id="btn-model" class="text-button" type="button">Extract with ILMU AI</button>
-            </div>
-          </details>
-          <p class="sample-note" id="extract-message" role="status" hidden></p>
-          <p class="sample-note" id="sample-note" hidden>Sample notes loaded. These records are fictional.</p>
-        </div>
-        <footer class="source-footer">
-          <button id="btn-parse" type="button" class="btn-primary">Check records <span aria-hidden="true">→</span></button>
-          <button id="btn-extract" type="button" class="btn-secondary">Extract from text</button>
-          <p class="privacy" id="privacy-note">Notes stay in this browser.</p>
-        </footer>
-      </section>
-
-      <section class="panel ledger" aria-labelledby="review-heading">
-        <header class="panel-heading ledger-heading">
-          <div><h2 id="review-heading" tabindex="-1">Review records</h2><p id="record-count">No records loaded</p></div>
-          <button id="btn-export" type="button" class="btn-secondary" aria-describedby="export-status" disabled>Export CSV</button>
-        </header>
-        <div id="results" hidden>
-          <div class="issue-summary" id="issue-summary" aria-live="polite">
-            <p id="export-status" class="export-status"></p>
-            <ul class="issue-list">
-              <li id="issue-dup"><span>Duplicate IDs</span><span id="dup-count"></span></li>
-              <li id="issue-empty-loc"><span>Missing location</span><span id="empty-loc-count"></span></li>
-              <li id="issue-empty-status"><span>Missing status</span><span id="empty-status-count"></span></li>
-              <li id="issue-empty-id"><span>Missing asset ID</span><span id="empty-id-count"></span></li>
-              <li id="issue-bad-format"><span>Invalid format</span><span id="bad-format-count"></span></li>
-            </ul>
+    <div class="workspace roster-workspace">
+      <div class="roster-sidebar">
+        <section class="panel" aria-labelledby="workbook-heading">
+          <header class="panel-heading"><h2 id="workbook-heading">Source workbook</h2><button id="demo" type="button" class="text-button">Try fictional data</button></header>
+          <div class="source-body">
+            <label for="workbook">CCJP Excel file (.xlsx)</label>
+            <input type="file" id="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <div id="sheet-control" hidden><label for="sheet">Worksheet</label><select id="sheet"></select></div>
+            <p class="hint" id="file-state">Files and student details stay in this browser.</p>
           </div>
+        </section>
+        <section class="panel" aria-labelledby="updates-heading">
+          <header class="panel-heading"><h2 id="updates-heading">Batch updates</h2></header>
+          <div class="source-body">
+            <label for="updates">Paste one update per line</label>
+            <p class="hint" id="update-format">Registration no., Class, Position. Optional: name first and <code>sem=4</code> after class.</p>
+            <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="DEMO001, ABC4A, Setiausaha" disabled></textarea>
+            <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
+            <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
+          </div>
+        </section>
+      </div>
+      <section class="panel ledger roster-ledger" aria-labelledby="roster-heading">
+        <header class="panel-heading ledger-heading"><div><h2 id="roster-heading">Review roster</h2><p id="roster-count">No workbook open</p></div><button id="download" type="button" class="btn-primary" disabled>Export Excel</button></header>
+        <p id="roster-message" role="status" class="roster-message" hidden></p>
+        <div id="roster-tools" class="roster-tools" hidden>
+          <div class="roster-actions">
+            <div><label for="search">Find a member</label><input id="search" type="search" placeholder="Name or registration number"></div>
+            <button id="add" type="button" class="btn-secondary">Add member</button>
+          </div>
+          <details class="role-order"><summary>Position order</summary>
+            <label for="order">One position per line, highest priority first</label><textarea id="order" rows="6"></textarea>
+            <button id="sort" type="button" class="btn-secondary">Apply position order</button>
+          </details>
         </div>
-        <div class="ledger-columns" aria-hidden="true"><span>Line</span><div><span>Asset ID</span><span>Location</span><span>Status</span></div></div>
-        <div class="empty-ledger" id="empty-ledger">
+        <div class="roster-table" role="region" aria-label="Editable roster" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Name</th><th scope="col">Registration no.</th><th scope="col">Class</th><th scope="col">Semester</th><th scope="col">Position / committee</th></tr></thead>
+            <tbody id="roster-rows"></tbody>
+          </table>
+        </div>
+        <div class="empty-ledger" id="roster-empty">
           <span class="empty-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-          <p><strong>No records to review</strong></p>
-          <p>Paste your notes and select Check records.</p>
+          <p><strong id="empty-title">Open a CCJP roster to get started</strong></p>
+          <p id="empty-hint">Choose an Excel file or try the fictional example.</p>
         </div>
-        <div id="record-list" class="record-list"></div>
-        <p id="export-confirm" class="export-confirm" role="status"></p>
+        <p id="roster-footer" class="hint roster-footer" hidden>Exports a new workbook for this worksheet. Your source file stays as it is.</p>
       </section>
     </div>
   </main>
