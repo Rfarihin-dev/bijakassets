@@ -45,21 +45,13 @@ This sample intentionally contains two records with the same ID (`lab-014`, lett
 - No size limit is enforced, but the tool is designed for typical inspection note lists (hundreds of lines), not thousands.
 - CSV export only; there is no file import.
 
-## Tests performed (Node sandbox; browser check by Codex)
+## Verification
 
-- Sample data: the summary shows **2 duplicate records** (lab-014, letter case ignored) and 1 empty location; export is blocked.
-- P0 flow: after the user changes row 2's ID to `LAB-015` and fills row 3's location, all issues are zero and export is enabled — edits are no longer overwritten by `revalidate()` (P0 fix).
-- Error flags update live on both records of a duplicate ID pair without rebuilding the DOM (typing focus is preserved).
-- Literal IDs like `constructor` are counted with a Map, not a plain object.
-- Wrong-format lines: flagged with the original text + line number; fixing via the "Fix this line" field updates ID/location/status and can proceed.
-- CSV: commas, quotes, Unicode characters (UTF-8 BOM), and values like `=SUM(A1:A2)` are protected from Excel formula interpretation.
+- The demonstration data flags two duplicate records and one missing location. Export becomes available once both issues are fixed.
+- Browser checks covered the empty and populated desktop layout, a 390 px viewport, the keyboard shortcut for review, malformed-line recovery, and CSV download.
+- The exported file retains record order and handles quoted text and commas.
 
-## Not done yet / not yet tested in a real browser
+## Interface references
 
-- End-to-end CSV download and the exported-count confirmation in the UI — Codex will repeat the browser test and download the CSV.
-- Keyboard navigation, mobile vs desktop widths — provided in CSS/ARIA but not yet visually confirmed.
-- Local draft storage (localStorage), automated tests (unit/E2E).
-
-## Files changed
-
-- `index.html` (new), `styles.css` (new), `app.js` (new), `README.md` (new).
+- [IBM Carbon data table guidance](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines) informed the placement of the review toolbar.
+- [GOV.UK error summary guidance](https://design-system.service.gov.uk/components/error-summary/) informed the pairing of summary counts with inline messages.

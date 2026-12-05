@@ -10,7 +10,6 @@ const records = [];
 // Current DOM references for each record, so error flags can be updated
 // without rebuilding the DOM (typing focus is preserved).
 const recordRefs = [];
-let sampleLoaded = false;
 const el = (id) => document.getElementById(id);
 
 function parsePaste(text) {
@@ -105,9 +104,9 @@ function applyErrorFlags(refs, r) {
   const hasIssue = r.badFormat || r.dup || r.emptyId || r.emptyLoc || r.emptyStatus;
   if (refs.cardEl) refs.cardEl.classList.toggle("has-issue", hasIssue);
   const flags = {
-    id: r.badFormat ? "" : r.emptyId ? "Asset ID is empty." : r.dup ? "This ID is shared with another record (letter case ignored)." : "",
-    location: r.badFormat ? "" : r.emptyLoc ? "Location is empty." : "",
-    status: r.badFormat ? "" : r.emptyStatus ? "Status is empty." : "",
+    id: r.badFormat ? "" : r.emptyId ? "Enter an asset ID." : r.dup ? "This ID appears on another line." : "",
+    location: r.badFormat ? "" : r.emptyLoc ? "Enter a location." : "",
+    status: r.badFormat ? "" : r.emptyStatus ? "Enter a status." : "",
   };
   ["id", "location", "status"].forEach((name) => {
     const input = refs.inputs[name];
@@ -116,10 +115,12 @@ function applyErrorFlags(refs, r) {
     const msg = flags[name];
     if (msg) {
       input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", err.id);
       err.textContent = msg;
       err.hidden = false;
     } else {
       input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
       err.hidden = true;
     }
   });
@@ -137,17 +138,20 @@ function renderSummary() {
   const btn = el("btn-export");
   const hasRecords = records.length > 0;
   const clean = hasRecords && !issuesRemaining();
+  const countLabel = hasRecords ? `${records.length} ${records.length === 1 ? "record" : "records"}` : "No records loaded";
+  if (el("record-count").textContent !== countLabel) el("record-count").textContent = countLabel;
+  el("issue-summary").classList.toggle("is-ready", clean);
 
   if (!hasRecords) {
     status.textContent = "Export is not available: there are no records.";
     status.className = "export-status blocked";
     btn.disabled = true;
   } else if (!clean) {
-    status.textContent = "Export is not available: fix the flagged issues on each record first.";
+    status.textContent = "Fix the flagged fields before exporting.";
     status.className = "export-status blocked";
     btn.disabled = true;
   } else {
-    status.textContent = "All records are complete. You can export now.";
+    status.textContent = "Ready to export";
     status.className = "export-status ok";
     btn.disabled = false;
   }
@@ -203,7 +207,7 @@ function renderRecords() {
     if (r.badFormat) {
       const p = document.createElement("p");
       p.className = "format-issue";
-      p.textContent = "Wrong format: this line does not contain 3 parts separated by \"|\".";
+      p.textContent = "Expected three fields separated by |.";
       const raw = document.createElement("span");
       raw.className = "mono";
       raw.textContent = r.raw;
@@ -212,7 +216,7 @@ function renderRecords() {
 
       const hint = document.createElement("p");
       hint.className = "format-hint";
-      hint.textContent = "How to fix: edit the text below so it becomes Asset ID | Location | Status. Your original note is not lost.";
+      hint.textContent = "Enter Asset ID | Location | Status.";
       fields.appendChild(hint);
 
       const fix = document.createElement("div");
@@ -268,13 +272,13 @@ function renderRecords() {
 
 function parseAndRender() {
   parsePaste(el("paste-area").value);
-  revalidate();
   el("results").hidden = records.length === 0;
+  el("empty-ledger").hidden = records.length > 0;
   renderSummary();
   renderRecords();
   el("export-confirm").textContent = "";
   if (records.length > 0) {
-    el("results").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    el("review-heading").focus();
   }
 }
 
@@ -282,9 +286,12 @@ el("btn-parse").addEventListener("click", parseAndRender);
 
 el("btn-sample").addEventListener("click", () => {
   el("paste-area").value = SAMPLE_DATA;
-  sampleLoaded = true;
   el("sample-note").hidden = false;
   parseAndRender();
+});
+
+el("paste-area").addEventListener("input", () => {
+  if (el("paste-area").value !== SAMPLE_DATA) el("sample-note").hidden = true;
 });
 
 el("btn-export").addEventListener("click", exportCsv);
