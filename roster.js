@@ -162,7 +162,22 @@ function reorderRows(sorted, changedMembers) {
   renderRows(movements);
 }
 
+function updatePositionOptions() {
+  const positions = [...new Set([
+    ...(selected?.order ?? positionOrder([])),
+    "Timbalan Pengerusi I",
+    "Timbalan Pengerusi II",
+    ...data().map(({ position }) => position),
+  ].map((position) => normalizePosition(position)).filter(Boolean))];
+  el("position-options").replaceChildren(...positions.map((position) => {
+    const option = document.createElement("option");
+    option.value = position;
+    return option;
+  }));
+}
+
 function renderRows(movements) {
+  updatePositionOptions();
   const query = clean(el("search").value).toLowerCase();
   const list = el("roster-rows");
   const motion = movements instanceof Map && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -181,13 +196,17 @@ function renderRows(movements) {
       fieldLabel.className = "mobile-field-label";
       fieldLabel.setAttribute("aria-hidden", "true");
       fieldLabel.textContent = labels[key];
-      const input = document.createElement(key === "name" || key === "position" ? "textarea" : "input");
+      const input = document.createElement(key === "name" ? "textarea" : "input");
       if (input.tagName === "TEXTAREA") input.rows = 2;
       input.value = member[key];
       input.maxLength = 180;
       input.spellcheck = false;
       input.dataset.key = key;
       input.setAttribute("aria-label", labels[key] + ", row " + (index + 1));
+      if (key === "position") {
+        input.setAttribute("list", "position-options");
+        input.placeholder = "Choose or type a position";
+      }
       if (key === "semester") input.inputMode = "numeric";
       input.addEventListener("input", () => {
         member[key] = clean(input.value);
@@ -208,6 +227,7 @@ function renderRows(movements) {
         member.position = normalizePosition(input.value, knownPositions);
         previousPosition = member.position;
         input.value = member.position;
+        updatePositionOptions();
         markDirty();
         const sorted = sortedMembers(data(), selected.order);
         if (sorted.every((record, index) => record === data()[index])) return;
