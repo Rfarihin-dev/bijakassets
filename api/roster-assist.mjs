@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 const instruction = [
   "Extract requested roster changes from a short Malay or English message.",
   'Return a JSON object with these three string fields: "className", "semester", "position".',
@@ -9,15 +7,33 @@ const instruction = [
   "For ambiguous, unrelated or unsupported requests, return empty fields.",
 ].join(" ");
 
+const windowMs = 60_000;
+const requestsByIp = new Map();
+let windowStart = 0;
+let requestsInWindow = 0;
+
 function config() {
-  const { ILMU_API_KEY, ILMU_MODEL, ILMU_EXTRACT_CODE, ILMU_ROSTER_CODE = ILMU_EXTRACT_CODE } = process.env;
-  return ILMU_API_KEY && ILMU_MODEL && ILMU_ROSTER_CODE?.length >= 16
-    ? { key: ILMU_API_KEY, model: ILMU_MODEL, code: ILMU_ROSTER_CODE }
-    : null;
+  const { ILMU_API_KEY, ILMU_MODEL } = process.env;
+  return ILMU_API_KEY && ILMU_MODEL ? { key: ILMU_API_KEY, model: ILMU_MODEL } : null;
 }
 
-function json(data, status = 200) {
-  return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+function json(data, status = 200, headers = {}) {
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+}
+
+function retryAfter(request) {
+  const now = Date.now();
+  if (now - windowStart >= windowMs) {
+    windowStart = now;
+    requestsInWindow = 0;
+    requestsByIp.clear();
+  }
+  const ip = request.headers.get("x-vercel-forwarded-for") || "unknown";
+  const count = requestsByIp.get(ip) ?? 0;
+  if (count >= 6 || requestsInWindow >= 30) return Math.ceil((windowStart + windowMs - now) / 1000);
+  requestsByIp.set(ip, count + 1);
+  requestsInWindow++;
+  return 0;
 }
 
 export function GET() {
@@ -36,14 +52,13 @@ export async function POST(request) {
   } catch {
     return json({ error: "Invalid request." }, 400);
   }
-  const { code, message } = payload ?? {};
-  const provided = Buffer.from(typeof code === "string" ? code : "");
-  const expected = Buffer.from(settings.code);
-  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
-    return json({ error: "Invalid access code." }, 403);
-  }
+  const { message } = payload ?? {};
   if (typeof message !== "string" || !message.trim() || message.length > 300) {
     return json({ error: "Enter a change of up to 300 characters." }, 400);
+  }
+  const wait = retryAfter(request);
+  if (wait) {
+    return json({ error: `Ask ILMU is busy. Try again in ${wait} seconds or use Quick updates.` }, 429, { "Retry-After": String(wait) });
   }
 
   try {

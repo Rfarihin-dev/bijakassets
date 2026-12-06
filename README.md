@@ -21,7 +21,7 @@ Choose a clear PNG, JPEG or WebP photo. The first scan downloads OCR software an
 
 Open **Ask ILMU** in Quick updates, enter the member separately, then describe the requested class, semester or position change in Malay or English. The browser matches the member before it sends the change description to ILMU. Review the proposed values and apply them to update the roster.
 
-Set `ILMU_API_KEY`, `ILMU_MODEL`, and a private `ILMU_ROSTER_CODE` of at least 16 characters in the deployment environment to enable the assistant. An existing `ILMU_EXTRACT_CODE` can be used when `ILMU_ROSTER_CODE` is unset. Quick updates remains available without ILMU access.
+Set `ILMU_API_KEY` and `ILMU_MODEL` in the deployment environment to enable the assistant. Ask ILMU accepts requests without an access code and limits request volume per server instance. Quick updates stays available if the assistant is busy.
 
 ## Run locally
 

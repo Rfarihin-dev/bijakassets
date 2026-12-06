@@ -351,7 +351,7 @@ assistForm.addEventListener("submit", async (event) => {
     const response = await fetch("/api/roster-assist", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: instruction, code: el("assist-code").value }),
+      body: JSON.stringify({ message: instruction }),
       signal: AbortSignal.timeout(20000),
     });
     const result = await response.json();
