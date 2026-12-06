@@ -7,7 +7,8 @@
 .roster-assist summary { width: fit-content; color: var(--accent-dark); font-size: 13px; font-weight: 700; cursor: pointer; }
 #assist-form { display: grid; gap: 7px; margin: 10px 0; }
 #assist-form label + input, #assist-form .hint { margin-top: 0; }
-#assist-form input, #assist-form textarea { font: inherit; font-size: 14px; line-height: 1.4; padding: 8px 10px; background: var(--white); }
+#updates, #assist-form input, #assist-form textarea { font: inherit; font-size: 14px; line-height: 1.4; }
+#assist-form input, #assist-form textarea { padding: 8px 10px; background: var(--white); }
 #assist-form textarea { min-height: 72px; }
 #assist-form input::placeholder, #assist-form textarea::placeholder { color: #60736d; opacity: 1; }
 #assist-form button { justify-self: start; min-height: 40px; }
@@ -119,7 +120,7 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
   .roster-table td[data-field="name"], .roster-table td[data-field="id"], .roster-table td[data-field="position"], .roster-table td[data-field="action"] { grid-column: 1 / -1; }
   .mobile-field-label { display: block; color: var(--muted); font-size: 12px; font-weight: 650; margin-bottom: 3px; }
   .roster-table td[data-field="name"] .roster-rank { top: 31px; left: 10px; }
-  .roster-table input, .roster-table textarea, .roster-actions input, #updates { font-size: 16px; }
+  .roster-table input, .roster-table textarea, .roster-actions input { font-size: 16px; }
   .roster-table .remove-member { margin-top: 0; min-height: 36px; }
   .roster-table tbody td[data-field="action"] { display: flex; align-items: center; gap: 12px; min-height: 44px; }
   .roster-table .member-checkbox { box-sizing: content-box; padding: 10px; }
