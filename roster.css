@@ -4,8 +4,6 @@
 .roster-sidebar .hint { margin: 7px 0 0; }
 .roster-sidebar label + input, .roster-sidebar label + select { margin-top: 5px; }
 #sheet-control { margin-top: 14px; }
-#workbook { padding: 7px; font-size: 13px; }
-#workbook::file-selector-button { margin-right: 6px; padding: 5px 8px; cursor: pointer; background: #edf2ef; color: var(--ink); border: 1px solid var(--rule); border-radius: 3px; }
 select { width: 100%; padding: 6px; color: var(--ink); background: white; border: 1px solid #a9b7b2; border-radius: 4px; font: inherit; }
 #updates { margin: 8px 0 10px; min-height: 90px; }
 button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color: var(--rule); }
@@ -45,6 +43,9 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .roster-table th:nth-child(3), .roster-table th:nth-child(4) { width: 10%; }
 .roster-table th:last-child { width: 70px; }
 .roster-table textarea { font: inherit; font-size: 13px; line-height: 1.3; min-height: 38px; resize: vertical; padding: 6px; field-sizing: content; }
+.roster-table td[data-field="name"] { position: relative; }
+.roster-table td[data-field="name"] textarea { padding-left: 32px; }
+.roster-rank { position: absolute; top: 15px; left: 23px; pointer-events: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .roster-table .remove-member { color: #963e2e; margin-top: 5px; }
 .undo-box { padding: 9px 17px; display: flex; align-items: center; gap: 9px; background: var(--warn-bg); border-bottom: 1px solid var(--rule); font-size: 13px; }
 .full-table { inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: clamp(6px, 2vw, 24px); margin: 0; border: 0; background: var(--paper); color: var(--ink); }
@@ -59,9 +60,6 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .full-table #updates { width: 100%; min-height: 70px; }
 .full-table .roster-table textarea { min-height: 45px; }
 .photo-body .hint:first-child { margin-top: 0; margin-bottom: 8px; }
-.photo-picker { display: none; }
-#roster-photo { padding: 7px; font-size: 13px; }
-#roster-photo::file-selector-button { font: inherit; font-weight: 650; padding: 5px 8px; background: #edf2ef; color: var(--ink); border: 1px solid var(--rule); border-radius: 3px; cursor: pointer; margin-right: 6px; }
 #scan-review { margin-top: 11px; }
 #scan-text { min-height: 90px; margin: 4px 0 8px; }
 .mobile-field-label { display: none; }
@@ -73,6 +71,7 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
   .roster-table tbody td, .roster-table tbody td:first-child { display: block; padding: 0; min-width: 0; border: 0; }
   .roster-table td[data-field="name"], .roster-table td[data-field="id"], .roster-table td[data-field="position"], .roster-table td[data-field="action"] { grid-column: 1 / -1; }
   .mobile-field-label { display: block; color: var(--muted); font-size: 12px; font-weight: 650; margin-bottom: 3px; }
+  .roster-table td[data-field="name"] .roster-rank { top: 31px; left: 10px; }
   .roster-table input, .roster-table textarea, .roster-actions input, #updates { font-size: 16px; }
   .roster-table .remove-member { margin-top: 0; min-height: 36px; }
   .full-table .panel-heading { padding-inline: 12px; }
@@ -128,11 +127,18 @@ body:has(.roster-page) {
 .intro-copy p { max-width: 49ch; margin-top: 12px; color: #d5e7dc; font-size: clamp(14px, 1.45vw, 17px); }
 .workbook-launch { min-width: 0; border-left: 1px solid #78a89380; padding-left: 22px; }
 .workbook-launch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 15px; }
+.file-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px; border: 1px dashed #829e91; border-radius: 7px; background: #f5f8f6; }
+.file-drop-hint { font-size: 13px; color: var(--muted); }
+.file-drop.is-dragging { border-color: var(--accent); background: #e0f1e7; }
+.workbook-launch .file-drop { background: #204d3f; border-color: #87a99c; }
+.workbook-launch .file-drop.is-dragging { background: #32634f; border-color: #b8e9cc; }
+.workbook-launch .file-drop-hint { color: #d5e7dc; }
+.photo-body .file-drop { margin-bottom: 8px; }
 .workbook-launch .btn-primary { min-height: 44px; color: #17382b; background: #b8e9cc; border-color: #b8e9cc; }
 .workbook-launch .btn-primary:hover { background: #d1f5df; }
 .workbook-launch .text-button { color: #edf8f1; }
 .workbook-launch :focus-visible, .full-table-toolbar :focus-visible { outline-color: #b8e9cc; }
-#file-state { margin-top: 9px; color: #d5e7dc; font-size: 13px; overflow-wrap: anywhere; }
+#file-state { margin: 0; color: #d5e7dc; font-size: 13px; overflow-wrap: anywhere; }
 .workbook-launch #sheet-control { max-width: 300px; }
 .workbook-launch select { margin-top: 4px; }
 .roster-workspace { gap: 20px; grid-template-columns: minmax(245px, 285px) minmax(0, 1fr); }

@@ -1,12 +1,12 @@
-import { keys, clean, identity, roleKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
+import { keys, clean, identity, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
 
 const el = (id) => document.getElementById(id);
 const labels = { name: "Name", id: "No. Pendaftaran", className: "Class", semester: "Semester", position: "Position / committee" };
 const sample = [
   { name: "Member A", id: "DEMO001", className: "ABC3A", semester: "3", position: "Pengerusi / Senator" },
-  { name: "Member B", id: "DEMO002", className: "ABC3B", semester: "3", position: "Bendahari" },
-  { name: "Member C", id: "DEMO003", className: "ABC2A", semester: "2", position: "Setiausaha" },
+  { name: "Member B", id: "DEMO002", className: "ABC3B", semester: "3", position: "Setiausaha" },
+  { name: "Member C", id: "DEMO003", className: "ABC2A", semester: "2", position: "Bendahari" },
 ];
 let sheets = [];
 let selected = null;
@@ -16,6 +16,7 @@ let importVersion = 0;
 let xlsxReady;
 let deleted = null;
 const data = () => selected?.members ?? [];
+const rowMembers = new WeakMap();
 
 function getXLSX() {
   if (globalThis.XLSX) return Promise.resolve(globalThis.XLSX);
@@ -74,13 +75,16 @@ function showDuplicateFlags() {
   renderStats();
 }
 
-function renderRows() {
+function renderRows(animate = false) {
   const query = clean(el("search").value).toLowerCase();
-  const members = data().filter((member) => !query || [member.name, member.id, member.position, member.className].some((value) => value.toLowerCase().includes(query)));
   const list = el("roster-rows");
+  const motion = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const previousTops = motion ? new Map([...list.rows].map((row) => [rowMembers.get(row), row.getBoundingClientRect().top])) : null;
   list.replaceChildren();
-  for (const [index, member] of members.entries()) {
+  for (const [index, member] of data().entries()) {
+    if (query && ![member.name, member.id, member.position, member.className].some((value) => value.toLowerCase().includes(query))) continue;
     const tr = list.insertRow();
+    rowMembers.set(tr, member);
     tr.setAttribute("role", "row");
     for (const key of keys) {
       const td = tr.insertCell();
@@ -111,7 +115,21 @@ function renderRows() {
         clearPreview();
         if (key === "id") showDuplicateFlags();
       });
+      if (key === "position") input.addEventListener("change", () => {
+        const sorted = sortedMembers(data(), selected.order);
+        if (sorted.every((record, index) => record === data()[index])) return;
+        selected.members = sorted;
+        renderRows(true);
+        message("Roster reordered by position.");
+      });
       td.append(fieldLabel, input);
+      if (key === "name") {
+        const rank = document.createElement("span");
+        rank.className = "roster-rank";
+        rank.textContent = index + 1;
+        rank.setAttribute("aria-hidden", "true");
+        td.append(rank);
+      }
       if (key === "id") {
         const hint = document.createElement("small");
         hint.id = "duplicate-" + index;
@@ -140,7 +158,15 @@ function renderRows() {
     });
     actions.append(remove);
   }
-  el("roster-empty").hidden = members.length > 0;
+  if (previousTops) {
+    for (const row of list.rows) {
+      const previous = previousTops.get(rowMembers.get(row));
+      if (previous === undefined) continue;
+      const distance = previous - row.getBoundingClientRect().top;
+      if (distance) row.animate([{ transform: `translateY(${distance}px)` }, { transform: "translateY(0)" }], { duration: 280, easing: "cubic-bezier(.2,.75,.25,1)" });
+    }
+  }
+  el("roster-empty").hidden = list.rows.length > 0;
   el("empty-title").textContent = selected ? (query ? "No matching members" : "This worksheet has no members") : "Open a CCJP roster to get started";
   el("empty-hint").textContent = selected ? (query ? "Try a different name or No. Pendaftaran." : "Add a member to start this list.") : "Choose an Excel file or try the fictional example.";
   showDuplicateFlags();
@@ -157,6 +183,7 @@ function selectSheet(index) {
 }
 
 function loadSheets(next, label) {
+  for (const sheet of next) sheet.members = sortedMembers(sheet.members, sheet.order);
   sheets = next;
   deleted = null;
   dirty = false;
@@ -171,12 +198,38 @@ function canReplace() {
   return !dirty || window.confirm("Open a new roster? Export your changes first if you want to keep them.");
 }
 
-el("open-workbook").addEventListener("click", () => el("workbook").click());
-el("open-photo").addEventListener("click", () => el("roster-photo").click());
-el("workbook").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
-  event.target.value = "";
-  if (!file || !canReplace()) return;
+function connectFilePicker(zone, button, input, onFile, onMultiple) {
+  button.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    input.value = "";
+    if (file) onFile(file);
+  });
+  zone.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = button.disabled ? "none" : "copy";
+    zone.classList.toggle("is-dragging", !button.disabled);
+  });
+  zone.addEventListener("dragleave", (event) => {
+    if (!zone.contains(event.relatedTarget)) zone.classList.remove("is-dragging");
+  });
+  zone.addEventListener("drop", (event) => {
+    const files = event.dataTransfer.files;
+    if (!files.length) return;
+    event.preventDefault();
+    zone.classList.remove("is-dragging");
+    if (button.disabled) return;
+    if (files.length > 1) onMultiple();
+    else onFile(files[0]);
+  });
+}
+
+connectFilePicker(el("workbook-drop"), el("open-workbook"), el("workbook"), importWorkbook, () => message("Choose or drop one Excel workbook at a time.", true));
+connectFilePicker(el("photo-drop"), el("open-photo"), el("roster-photo"), importPhoto, () => scanStatus("Choose or drop one photo at a time."));
+
+async function importWorkbook(file) {
+  if (!canReplace()) return;
   const version = ++importVersion;
   if (!/\.xlsx$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
     message("Choose an .xlsx file under 8 MB.", true);
@@ -199,14 +252,14 @@ el("workbook").addEventListener("change", async (event) => {
   } catch (error) {
     if (version === importVersion) message(error.message || "Could not read this workbook.", true);
   }
-});
+}
 
 el("demo").addEventListener("click", () => {
   if (!canReplace()) return;
   ++importVersion;
   const members = sample.map((member) => ({ ...member }));
-  loadSheets([{ name: "Fictional example", members, order: ["Pengerusi / Senator", "Setiausaha", "Bendahari"] }], "Fictional roster · 3 members");
-  el("updates").value = "DEMO002, ABC4B, Setiausaha";
+  loadSheets([{ name: "Fictional example", members, order: positionOrder(members) }], "Fictional roster · 3 members");
+  el("updates").value = "Member C, Timbalan Pengerusi";
   message("Fictional data loaded. Preview the sample update to see the changes.");
 });
 
@@ -243,15 +296,17 @@ el("apply").addEventListener("click", () => {
   el("updates").value = remaining.join("\n");
   selected.members = sortedMembers(data(), selected.order);
   dirty = true;
-  renderRows();
+  renderRows(true);
   message(count + (count === 1 ? " member updated." : " members updated.") + " Rows have been sorted by position."
     + (remaining.length ? " Unmatched updates are still in the input." : ""));
 });
 el("sort").addEventListener("click", () => {
-  selected.order = [...new Map(el("order").value.split(/\r?\n/).map(clean).filter(Boolean).map((label) => [roleKey(label), label])).values()];
+  const customOrder = [...new Map(el("order").value.split(/\r?\n/).map(clean).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
+  selected.order = customOrder.length ? customOrder : positionOrder(data());
+  el("order").value = selected.order.join("\n");
   selected.members = sortedMembers(data(), selected.order);
   dirty = true;
-  renderRows();
+  renderRows(true);
   message("Roster sorted by position.");
 });
 el("add").addEventListener("click", () => {
@@ -265,6 +320,7 @@ el("add").addEventListener("click", () => {
 el("undo-delete").addEventListener("click", () => {
   if (deleted?.sheet !== selected) return;
   selected.members.splice(Math.min(deleted.sourceIndex, data().length), 0, deleted.member);
+  selected.members = sortedMembers(data(), selected.order);
   deleted = null;
   el("undo-box").hidden = true;
   clearPreview();
@@ -295,11 +351,7 @@ function scanStatus(text) {
   status.hidden = !text;
 }
 
-el("roster-photo").addEventListener("change", async ({ target }) => {
-  const file = target.files[0];
-  target.value = "";
-  if (!file) return;
-  target.disabled = true;
+async function importPhoto(file) {
   el("open-photo").disabled = true;
   el("scan-review").hidden = true;
   el("scan-text").value = "";
@@ -312,10 +364,9 @@ el("roster-photo").addEventListener("change", async ({ target }) => {
   } catch (error) {
     scanStatus(error.message || "Could not read this photo.");
   } finally {
-    target.disabled = false;
     el("open-photo").disabled = false;
   }
-});
+}
 
 el("stage-photo-updates").addEventListener("click", () => {
   if (!selected) { scanStatus("Open an Excel roster first, or create a draft from this photo."); return; }

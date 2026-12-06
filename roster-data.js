@@ -2,6 +2,14 @@ export const keys = ["name", "id", "className", "semester", "position"];
 export const clean = (value) => String(value ?? "").trim();
 export const identity = (value) => clean(value).replace(/\s/g, "").toUpperCase();
 export const roleKey = (value) => clean(value).replace(/\s*([/&])\s*/g, "$1").replace(/\s+/g, " ").toLowerCase();
+const leadershipOrder = ["Pengerusi", "Timbalan Pengerusi", "Setiausaha", "Penolong Setiausaha", "Bendahari", "Penolong Bendahari"];
+
+export function positionRankKey(position) {
+  const key = roleKey(position);
+  if (key === "pengerusi/senator") return "pengerusi";
+  if (key === "naib pengerusi" || key === "timbalan pengerusi/senator") return "timbalan pengerusi";
+  return key;
+}
 const aliases = {
   number: /^(bil|no|number)$/,
   name: /^(nama|nama pelajar|name|student name)$/,
@@ -60,18 +68,24 @@ export function readRoster(XLSX, sheet) {
 export function positionOrder(members) {
   const found = new Map();
   for (const member of members) {
-    const key = roleKey(member.position);
+    const key = positionRankKey(member.position);
     if (key && !found.has(key)) found.set(key, member.position);
   }
-  return [...found.values()];
+  const leaders = leadershipOrder.map((position) => {
+    const key = positionRankKey(position);
+    const label = found.get(key) ?? position;
+    found.delete(key);
+    return label;
+  });
+  return [...leaders, ...found.values()];
 }
 
 export function sortedMembers(members, order) {
-  const ranks = new Map(order.map((label, index) => [roleKey(label), index]));
+  const ranks = new Map(order.map((label, index) => [positionRankKey(label), index]));
   const collator = new Intl.Collator("ms-MY", { numeric: true, sensitivity: "base" });
-  function rank(position) { return ranks.get(roleKey(position)) ?? (clean(position) ? order.length : order.length + 1); }
+  function rank(position) { return ranks.get(positionRankKey(position)) ?? (clean(position) ? order.length : order.length + 1); }
   return [...members].sort((a, b) => rank(a.position) - rank(b.position)
-    || collator.compare(roleKey(a.position), roleKey(b.position))
+    || collator.compare(positionRankKey(a.position), positionRankKey(b.position))
     || collator.compare(a.name, b.name));
 }
 

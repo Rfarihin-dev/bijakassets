@@ -22,12 +22,15 @@
         <p>Update classes, semesters and committee positions. Export an organised list for the next session.</p>
       </div>
       <div class="workbook-launch">
-        <div class="workbook-launch-actions">
-          <button id="open-workbook" type="button" class="btn-primary">Open Excel workbook <span aria-hidden="true">↗</span></button>
-          <button id="demo" type="button" class="text-button">Try fictional data</button>
+        <div id="workbook-drop" class="file-drop">
+          <button id="open-workbook" type="button" class="btn-primary" aria-describedby="workbook-drop-hint">Choose Excel file</button>
+          <span id="workbook-drop-hint" class="file-drop-hint">or drop an .xlsx file here</span>
         </div>
         <input type="file" id="workbook" aria-label="CCJP Excel file (.xlsx)" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-        <p id="file-state">.xlsx files stay in this browser.</p>
+        <div class="workbook-launch-actions">
+          <p id="file-state">.xlsx files stay in this browser.</p>
+          <button id="demo" type="button" class="text-button">Try fictional data</button>
+        </div>
         <div id="sheet-control" hidden><label for="sheet">Worksheet</label><select id="sheet"></select></div>
       </div>
     </section>
@@ -46,9 +49,12 @@
         <section class="panel" aria-labelledby="scan-heading">
           <header class="panel-heading"><span class="tool-mark scan-mark" aria-hidden="true"></span><h2 id="scan-heading">Scan paper list</h2></header>
           <div class="source-body photo-body">
-            <p class="hint">Choose a clear photo of the printed list. Review the recognized text before using it.</p>
-            <button id="open-photo" class="btn-secondary" type="button">Choose photo</button>
-            <input id="roster-photo" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" aria-label="Scan photo" hidden>
+            <p class="hint">Review the recognized text before using it.</p>
+            <div id="photo-drop" class="file-drop">
+              <button id="open-photo" class="btn-secondary" type="button" aria-describedby="photo-drop-hint">Choose photo</button>
+              <span id="photo-drop-hint" class="file-drop-hint">or drop a JPG, PNG or WebP here</span>
+            </div>
+            <input id="roster-photo" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Scan photo" hidden>
             <p id="scan-status" class="hint" role="status" hidden></p>
             <div id="scan-review" hidden>
               <label for="scan-text">Recognized text</label>
