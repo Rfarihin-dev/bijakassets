@@ -9,9 +9,10 @@ BijakAssets helps a CCJP roster keeper open an existing Excel list, review class
 1. Open a .xlsx file and choose the worksheet. The importer recognizes the CCJP headers and expands merged J/KUASA cells only across their merge ranges.
 2. In **Update by name**, enter a short name and describe the change. For multiple lines at once, expand **Batch updates**. For example, paste `Member B, Setiausaha` or `DEMO001, sem=4`. To update a name via Batch updates, use `DEMO001, name=Member Alpha`. You can also edit rows directly.
 3. Preview the changes before applying them. If several members match, enter a fuller name or the No. Pendaftaran.
-4. The roster reorders by position when changes are applied. Numbered positions use Roman numerals, such as Timbalan Pengerusi II. The default order lists leadership first, followed by committees and members. Set your own hierarchy under Position order if needed. Export Excel creates a new workbook for the selected sheet with a separate Semester column. It does not clone the source workbook layout, signatures, extra columns, or other worksheets.
+4. The roster reorders after a change. Pengerusi / Senator comes first, followed by Timbalan Pengerusi. Use **Position order** to arrange the other roles.
+5. **Export Excel** creates a new workbook for the selected roster. CCJP imports carry their title, table styles and column widths into the export. Matching bureaus share a merged J/KUASA cell, and the first member of each bureau is marked red. The export lists confirmed Lelaki and Perempuan counts and records without a confirmed value separately. The CCJP layout keeps the Semester and Jantina data in hidden columns.
 
-All roster files, photos and edits stay in the browser session. The app suggests semester when importing class codes such as ABC4A. Quick class changes preserve the existing semester unless a semester is supplied. Use **Full table** to expand the ledger and **Undo** to reverse the last row deletion.
+Roster data stays in the browser session. The app warns before leaving an unexported draft and can restore it after refresh in the same tab. The app suggests semester when importing class codes such as ABC4A. Quick class changes preserve the existing semester unless a semester is supplied. Use **Full table** to expand the ledger and **Undo** to reverse the last row deletion.
 
 ## Scan a paper list
 

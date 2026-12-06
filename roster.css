@@ -82,6 +82,7 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .roster-table textarea { font: inherit; font-size: 13px; line-height: 1.3; min-height: 38px; resize: vertical; padding: 6px; field-sizing: content; }
 .roster-table td[data-field="name"] { position: relative; }
 .roster-table td[data-field="name"] textarea { padding-left: 32px; }
+.roster-table .member-gender { width: auto; max-width: 100%; margin-top: 4px; font-size: 12px; }
 .roster-rank { position: absolute; top: 15px; left: 23px; pointer-events: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .rank-movement { display: table; margin: 3px 0 0 0; padding: 3px 7px; border-radius: 4px; background: #d6efdf; color: #125336; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .rank-movement[data-direction="down"] { background: #f6e8d2; color: #653608; }

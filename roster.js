@@ -1,5 +1,6 @@
 import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, createMemberMatcher, readUpdate, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
+import { readExportTemplate, writeRosterExport } from "./roster-template.js";
 
 const el = (id) => document.getElementById(id);
 const labels = { name: "Name", id: "No. Pendaftaran", className: "Class", semester: "Semester", position: "Position / committee" };
@@ -19,16 +20,62 @@ let xlsxReady;
 let deletionBySheet = new WeakMap();
 const selectedMembers = new Set();
 const data = () => selected?.members ?? [];
+const draftKey = "bijakassets-roster-draft-v1";
+let draftLabel = "";
+let historyGuardActive = Boolean(history.state?.rosterGuard);
 
 function confirmLeaving(event) {
   event.preventDefault();
   event.returnValue = true;
 }
 
-function syncLeaveWarning() {
-  if (dirtySheets.size) window.addEventListener("beforeunload", confirmLeaving);
-  else window.removeEventListener("beforeunload", confirmLeaving);
+function hasDraft() {
+  return dirtySheets.size > 0 || ["updates", "assist-target", "assist-message", "scan-text"].some((id) => el(id).dataset.edited);
 }
+
+function saveDraft() {
+  try {
+    if (hasDraft()) {
+      const draft = {
+        sheets, label: draftLabel, index: sheets.indexOf(selected),
+        dirty: sheets.map((sheet) => dirtySheets.has(sheet)),
+        inputs: ["updates", "assist-target", "assist-message", "scan-text"].map((id) => [id, el(id).value, el(id).dataset.edited]),
+      };
+      try {
+        sessionStorage.setItem(draftKey, JSON.stringify(draft));
+      } catch {
+        sessionStorage.setItem(draftKey, JSON.stringify({ ...draft, sheets: sheets.map(({ template, ...sheet }) => sheet) }));
+      }
+    } else sessionStorage.removeItem(draftKey);
+  } catch {
+    // The browser may disable session storage. The navigation guard still works.
+  }
+}
+
+function syncLeaveWarning() {
+  if (hasDraft()) {
+    window.addEventListener("beforeunload", confirmLeaving);
+    if (!history.state?.rosterGuard) history.pushState({ ...history.state, rosterGuard: true }, "");
+    historyGuardActive = true;
+  }
+  else window.removeEventListener("beforeunload", confirmLeaving);
+  saveDraft();
+}
+
+window.addEventListener("popstate", (event) => {
+  if (event.state?.rosterGuard) {
+    historyGuardActive = true;
+    return;
+  }
+  if (!historyGuardActive) return;
+  if (hasDraft() && !window.confirm("Leave this roster? Unexported changes could be lost.")) {
+    history.pushState({ ...history.state, rosterGuard: true }, "");
+    return;
+  }
+  window.removeEventListener("beforeunload", confirmLeaving);
+  historyGuardActive = false;
+  history.back();
+});
 
 function markDirty() {
   dirtySheets.set(selected, Symbol());
@@ -155,6 +202,7 @@ function renderRows(movements) {
         member.position = normalizePosition(input.value, knownPositions);
         previousPosition = member.position;
         input.value = member.position;
+        markDirty();
         const sorted = sortedMembers(data(), selected.order);
         if (sorted.every((record, index) => record === data()[index])) return;
         reorderRows(sorted, new Set([member]));
@@ -167,6 +215,16 @@ function renderRows(movements) {
         rank.textContent = index + 1;
         rank.setAttribute("aria-hidden", "true");
         td.append(rank);
+        const gender = document.createElement("select");
+        gender.className = "member-gender";
+        gender.setAttribute("aria-label", `Jantina, row ${index + 1}`);
+        gender.append(new Option("Jantina: Unconfirmed", ""), new Option("Lelaki", "L"), new Option("Perempuan", "P"));
+        gender.value = member.gender || "";
+        gender.addEventListener("change", () => {
+          member.gender = gender.value;
+          markDirty();
+        });
+        td.append(gender);
         const movement = movements instanceof Map ? movements.get(member) : undefined;
         if (movement) {
           const up = movement.to < movement.from;
@@ -272,6 +330,9 @@ function selectSheet(index) {
   el("updates").value = "";
   el("assist-target").value = "";
   el("assist-message").value = "";
+  delete el("updates").dataset.edited;
+  delete el("assist-message").dataset.edited;
+  delete el("assist-target").dataset.edited;
   el("assist-status").textContent = "";
   setMatchStatus(el("update-target-status"), "");
   setMatchStatus(el("assist-target-status"), "");
@@ -280,11 +341,13 @@ function selectSheet(index) {
   clearPreview();
   renderUndo();
   renderRows();
+  syncLeaveWarning();
 }
 
 function loadSheets(next, label) {
   for (const sheet of next) sheet.members = sortedMembers(sheet.members, sheet.order);
   sheets = next;
+  draftLabel = label;
   deletionBySheet = new WeakMap();
   dirtySheets.clear();
   syncLeaveWarning();
@@ -339,11 +402,15 @@ async function importWorkbook(file) {
   message("Reading workbook…");
   try {
     const XLSX = await getXLSX();
-    const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellFormula: false, cellHTML: false });
+    const bytes = await file.arrayBuffer();
+    const workbook = XLSX.read(bytes, { type: "array", cellFormula: false, cellHTML: false });
     const next = [];
     for (const name of workbook.SheetNames) {
       const members = readRoster(XLSX, workbook.Sheets[name]);
-      if (members) next.push({ name, members, order: positionOrder(members) });
+      if (members) {
+        const template = readExportTemplate(XLSX, bytes, workbook, name, members);
+        next.push({ name, members, order: positionOrder(members), template });
+      }
     }
     if (version !== importVersion) return;
     if (!next.length) throw new Error("No worksheet has the required name, No. Pendaftaran, class and position columns.");
@@ -527,8 +594,11 @@ function applyUpdates(entries, source) {
     const unresolved = new Set(entries.filter(({ error }) => error).map(({ line }) => line));
     remaining = el("updates").value.split(/\r?\n/).filter((_, index) => unresolved.has(index + 1));
     el("updates").value = remaining.join("\n");
+    if (!remaining.length) delete el("updates").dataset.edited;
   } else if (source === "ilmu") {
     el("assist-message").value = "";
+    delete el("assist-message").dataset.edited;
+    delete el("assist-target").dataset.edited;
     assistStatus.textContent = "Change applied to the roster.";
   }
   clearPreview();
@@ -538,7 +608,8 @@ function applyUpdates(entries, source) {
     + (remaining.length ? " Unmatched updates are still in the input." : ""));
 }
 el("sort").addEventListener("click", () => {
-  const customOrder = [...new Map(el("order").value.split(/\r?\n/).map(clean).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
+  const known = [...selected.order, ...data().map(({ position }) => position)];
+  const customOrder = [...new Map(el("order").value.split(/\r?\n/).map((label) => normalizePosition(label, known)).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
   selected.order = customOrder.length ? customOrder : positionOrder(data());
   el("order").value = selected.order.join("\n");
   markDirty();
@@ -617,6 +688,8 @@ async function importPhoto(file) {
   if (imageUrl) URL.revokeObjectURL(imageUrl);
   scanImage.removeAttribute("src");
   scanText.value = "";
+  delete scanText.dataset.edited;
+  syncLeaveWarning();
   clearPhotoDraft();
   scanStatus("Preparing photo scanner…");
   try {
@@ -664,6 +737,8 @@ el("stage-photo-updates").addEventListener("click", () => {
         return;
       }
       applyUpdates(entries, "photo");
+      delete scanText.dataset.edited;
+      syncLeaveWarning();
       scanReview.close();
     } : null);
 });
@@ -688,6 +763,8 @@ el("create-photo-roster").addEventListener("click", () => {
       ++importVersion;
       loadSheets([{ name: "Scanned roster", members, order: positionOrder(members) }], "Draft from photo · " + members.length + " rows");
       markDirty();
+      delete scanText.dataset.edited;
+      syncLeaveWarning();
       message("Photo draft created. Compare names, numbers and positions with the original before exporting.");
       scanReview.close();
     });
@@ -702,7 +779,7 @@ el("download").addEventListener("click", async () => {
   const members = sortedMembers(data(), sheet.order).map((member) => ({ ...member }));
   try {
     const XLSX = await getXLSX();
-    XLSX.writeFile(makeExport(XLSX, members), "ccjp-roster-updated.xlsx", { compression: true });
+    writeRosterExport(XLSX, members, sheet.template, sheet.name, makeExport(XLSX, members));
     if (dirtySheets.get(sheet) === revision) dirtySheets.delete(sheet);
     syncLeaveWarning();
     message(members.length + " members exported. Compare the new workbook against your source.");
@@ -710,3 +787,34 @@ el("download").addEventListener("click", async () => {
     message(error.message || "Could not export the workbook.", true);
   }
 });
+
+for (const id of ["updates", "assist-target", "assist-message", "scan-text"]) {
+  el(id).addEventListener("input", ({ target }) => {
+    if (target.value.trim()) target.dataset.edited = "true";
+    else delete target.dataset.edited;
+    syncLeaveWarning();
+  });
+}
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+  if (saved) {
+    if (saved.sheets.length) {
+      loadSheets(saved.sheets, saved.label);
+      el("sheet").value = String(saved.index);
+      selectSheet(saved.index);
+      saved.sheets.forEach((sheet, index) => { if (saved.dirty[index]) dirtySheets.set(sheet, Symbol()); });
+    }
+    for (const [id, value, edited] of saved.inputs) {
+      el(id).value = value;
+      if (edited) el(id).dataset.edited = edited;
+    }
+    if (el("updates").dataset.edited) el("updates").closest("details").open = true;
+    if (el("scan-text").dataset.edited) el("reopen-scan").hidden = false;
+    matchAssistTarget();
+    message("Your unexported draft was restored in this tab.");
+    syncLeaveWarning();
+  }
+} catch {
+  // A fresh roster remains available if a saved draft cannot be read.
+}

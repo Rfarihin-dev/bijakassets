@@ -44,7 +44,7 @@ function correctRoleWord(word) {
 }
 
 export function normalizePosition(value, knownPositions = []) {
-  const original = roleKey(value);
+  const original = roleKey(value).replace(/^timb\.?\s+/, "timbalan ");
   if (!original) return "";
   const baseOf = (key) => key.match(roleNumber)?.[1] ?? key;
   const originalBase = baseOf(original);
@@ -77,6 +77,7 @@ function formatPositionTitle(key) {
 
 export function positionRankKey(position) {
   return roleKey(normalizePosition(position)).replace(/^naib pengerusi\b/, "timbalan pengerusi")
+    .replace(/^ketua (?=biro\b)/, "")
     .replace(/^(?:naib|timbalan|pembantu) (setiausaha|bendahari)\b/, "penolong $1")
     .replace(/(pengerusi(?: [xlcvi]+)?)\/senator\b/g, "$1");
 }
@@ -93,6 +94,7 @@ const aliases = {
   id: /^(?:(?:no|nombor)\s*(?:pendaftaran|matrik)(?: pelajar)?|registration (?:no|number|id)|student id)$/,
   className: /^(kelas|class)$/,
   semester: /^(sem|semester)$/,
+  gender: /^(jantina|gender|sex)$/,
   position: /^(j kuasa|jawatankuasa|jawatan|position|committee|role)$/,
 };
 
@@ -132,15 +134,24 @@ export function readRoster(XLSX, sheet) {
     const rowIndex = row + 1 + index;
     const member = Object.fromEntries(keys.map((key) => [key, clean(cells[columns[key]])]));
     if (!member.name && !member.id) return;
+    if (/^(?:lelaki|perempuan|belum disahkan|jumlah)$/i.test(member.name) && !member.className && !member.position && !clean(cells[columns.number])) return;
     member.position ||= positions.get(rowIndex) ?? "";
     member.position = normalizePosition(member.position);
     if (!member.name && !member.className && !member.position && !clean(cells[columns.number])
       && !isRegistration(member.id)) return;
     member.semester ||= suggestedSemester(member.className);
+    member.gender = readGender(cells[columns.gender]);
     member.sourceRow = rowIndex + 1;
     members.push(member);
   });
   return members;
+}
+
+export function readGender(value) {
+  const label = clean(value).toLowerCase();
+  if (/^(l|m|lelaki|male)$/.test(label)) return "L";
+  if (/^(p|f|perempuan|female|wanita)$/.test(label)) return "P";
+  return "";
 }
 
 export function positionOrder(members) {
@@ -173,11 +184,22 @@ export function sortedMembers(members, order) {
   const ranked = members.map((member) => {
     const key = positionRankKey(member.position);
     const { base, family, number } = positionGroup(key);
+    const priority = base === "pengerusi" ? 0 : base === "timbalan pengerusi" ? 1 : 2;
     const rank = ranks.get(key) ?? ranks.get(base) ?? ranks.get(family) ?? (key ? order.length : order.length + 1);
-    return { member, rank, base, number };
+    return { member, rank, priority, base, number };
   });
-  return ranked.sort((a, b) => a.rank - b.rank || collator.compare(a.base, b.base) || a.number - b.number
+  return ranked.sort((a, b) => a.priority - b.priority
+    || (a.priority === 2 ? a.rank - b.rank : 0) || collator.compare(a.base, b.base) || a.number - b.number
+    || (isBureau(a.base) ? Number(isBureauLead(b.member)) - Number(isBureauLead(a.member)) : 0)
     || collator.compare(a.member.name, b.member.name)).map(({ member }) => member);
+}
+
+export function isBureau(position) {
+  return /^(?:ketua )?biro\b/.test(roleKey(position));
+}
+
+export function isBureauLead(member) {
+  return /^ketua biro\b/.test(roleKey(member.position)) || member.originalLead === positionRankKey(member.position);
 }
 
 export function idCounts(members) {
