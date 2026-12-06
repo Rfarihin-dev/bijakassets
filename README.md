@@ -1,5 +1,7 @@
 # BijakAssets
 
+![BijakAssets banner showing a CCJP member move from third to second after a role update](docs/bijakassets-banner.svg)
+
 BijakAssets helps a CCJP roster keeper open an existing Excel list, review class and position changes, and export an updated worksheet. The public example uses fictional data.
 
 ## Committee roster
