@@ -113,6 +113,11 @@ function clearPreview() {
 
 function renderStats() {
   const members = data();
+  const missingGender = members.filter((member) => !memberGender(member)).length;
+  const genderWarning = el("gender-warning");
+  genderWarning.hidden = missingGender === 0;
+  const warningText = missingGender === 1 ? "1 member needs a Jantina value." : `${missingGender} members need a Jantina value.`;
+  if (missingGender && genderWarning.textContent !== warningText) genderWarning.textContent = warningText;
   const duplicates = [...idCounts(members).values()].filter((count) => count > 1).length;
   el("roster-count").textContent = selected
     ? members.length + (members.length === 1 ? " member" : " members") + (duplicates ? " · " + duplicates + " repeated registration " + (duplicates === 1 ? "number" : "numbers") : "")
@@ -219,12 +224,21 @@ function renderRows(movements) {
         const gender = document.createElement("select");
         gender.className = "member-gender";
         gender.setAttribute("aria-label", `Jantina, row ${index + 1}`);
-        gender.append(new Option("Set jantina", ""), new Option("Lelaki", "L"), new Option("Perempuan", "P"));
-        gender.value = memberGender(member);
-        input.addEventListener("input", () => { gender.value = memberGender(member); });
+        gender.append(new Option("⚠ Set jantina", ""), new Option("Lelaki", "L"), new Option("Perempuan", "P"));
+        const updateGender = () => {
+          gender.value = memberGender(member);
+          gender.toggleAttribute("data-missing", !gender.value);
+        };
+        updateGender();
+        input.addEventListener("input", () => {
+          updateGender();
+          renderStats();
+        });
         gender.addEventListener("change", () => {
           member.gender = gender.value || "?";
           markDirty();
+          updateGender();
+          renderStats();
         });
         td.append(gender);
         const movement = movements instanceof Map ? movements.get(member) : undefined;

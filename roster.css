@@ -83,6 +83,9 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .roster-table td[data-field="name"] { position: relative; }
 .roster-table td[data-field="name"] textarea { padding-left: 32px; }
 .roster-table .member-gender { width: auto; max-width: 100%; margin-top: 4px; font-size: 12px; }
+.gender-warning, .roster-table .member-gender[data-missing] { background: #fff3d7; color: #653608; border-color: #d39b46; }
+.gender-warning { margin: 0; padding: 9px 17px; border-bottom: 1px solid #d39b46; font-size: 13px; font-weight: 650; }
+.gender-warning::before { content: "⚠ "; }
 .roster-rank { position: absolute; top: 15px; left: 23px; pointer-events: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .rank-movement { display: table; margin: 3px 0 0 0; padding: 3px 7px; border-radius: 4px; background: #d6efdf; color: #125336; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .rank-movement[data-direction="down"] { background: #f6e8d2; color: #653608; }
