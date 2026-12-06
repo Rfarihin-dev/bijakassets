@@ -53,12 +53,17 @@ export async function POST(request) {
       signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         model: settings.model,
-        max_tokens: 400,
+        max_tokens: 800,
         response_format: { type: "json_object" },
         messages: [{ role: "system", content: instruction }, { role: "user", content: message.trim() }],
       }),
     });
-    if (!response.ok) throw new Error("Provider request failed");
+    if (!response.ok) {
+      console.warn("ILMU roster assistant upstream status", response.status);
+      if ([401, 403].includes(response.status)) return json({ error: "ILMU rejected the server credentials or model access." }, 502);
+      if (response.status === 402 || response.status === 429) return json({ error: "ILMU reached its usage limit. Use Quick updates or try again later." }, 502);
+      return json({ error: "ILMU could not process this request. Try again or use Quick updates." }, 502);
+    }
     const completion = await response.json();
     const { className, semester, position } = JSON.parse(completion.choices[0].message.content);
     if (typeof className !== "string" || !/^(?:[\p{L}\p{N} ._-]{1,24})?$/u.test(className)
@@ -69,7 +74,8 @@ export async function POST(request) {
     const changes = { className: className.trim(), semester, position: position.trim() };
     if (!Object.values(changes).some(Boolean)) return json({ error: "Specify the new class, semester or position." }, 422);
     return json({ changes });
-  } catch {
+  } catch (error) {
+    console.warn("ILMU roster assistant failed", error.name, error.cause?.code);
     return json({ error: "Could not reach ILMU. Try again or enter the update manually." }, 502);
   }
 }
