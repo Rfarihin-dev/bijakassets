@@ -2,7 +2,7 @@ import { keys, clean, identity, roleKey, readRoster, positionOrder, sortedMember
 import { scanPhoto } from "./roster-scan.js";
 
 const el = (id) => document.getElementById(id);
-const labels = { name: "Name", id: "Registration number", className: "Class", semester: "Semester", position: "Position / committee" };
+const labels = { name: "Name", id: "No. Pendaftaran", className: "Class", semester: "Semester", position: "Position / committee" };
 const sample = [
   { name: "Member A", id: "DEMO001", className: "ABC3A", semester: "3", position: "Pengerusi / Senator" },
   { name: "Member B", id: "DEMO002", className: "ABC3B", semester: "3", position: "Bendahari" },
@@ -142,7 +142,7 @@ function renderRows() {
   }
   el("roster-empty").hidden = members.length > 0;
   el("empty-title").textContent = selected ? (query ? "No matching members" : "This worksheet has no members") : "Open a CCJP roster to get started";
-  el("empty-hint").textContent = selected ? (query ? "Try a different name or registration number." : "Add a member to start this list.") : "Choose an Excel file or try the fictional example.";
+  el("empty-hint").textContent = selected ? (query ? "Try a different name or No. Pendaftaran." : "Add a member to start this list.") : "Choose an Excel file or try the fictional example.";
   showDuplicateFlags();
 }
 
@@ -171,6 +171,8 @@ function canReplace() {
   return !dirty || window.confirm("Open a new roster? Export your changes first if you want to keep them.");
 }
 
+el("open-workbook").addEventListener("click", () => el("workbook").click());
+el("open-photo").addEventListener("click", () => el("roster-photo").click());
 el("workbook").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   event.target.value = "";
@@ -190,7 +192,7 @@ el("workbook").addEventListener("change", async (event) => {
       if (members) next.push({ name, members, order: positionOrder(members) });
     }
     if (version !== importVersion) return;
-    if (!next.length) throw new Error("No worksheet has the required name, registration, class and position columns.");
+    if (!next.length) throw new Error("No worksheet has the required name, No. Pendaftaran, class and position columns.");
     next.sort((a, b) => Number(/^ccjp\b/i.test(b.name)) - Number(/^ccjp\b/i.test(a.name)));
     loadSheets(next, file.name + " · opened locally");
     message("Workbook opened. Check semester suggestions from class codes before exporting.");
@@ -298,6 +300,7 @@ el("roster-photo").addEventListener("change", async ({ target }) => {
   target.value = "";
   if (!file) return;
   target.disabled = true;
+  el("open-photo").disabled = true;
   el("scan-review").hidden = true;
   el("scan-text").value = "";
   scanStatus("Preparing photo scanner…");
@@ -310,13 +313,14 @@ el("roster-photo").addEventListener("change", async ({ target }) => {
     scanStatus(error.message || "Could not read this photo.");
   } finally {
     target.disabled = false;
+    el("open-photo").disabled = false;
   }
 });
 
 el("stage-photo-updates").addEventListener("click", () => {
   if (!selected) { scanStatus("Open an Excel roster first, or create a draft from this photo."); return; }
   const { updates } = readPhotoText(el("scan-text").value);
-  if (!updates.length) { scanStatus("No update rows matched the expected registration number format. Correct the text and try again."); return; }
+  if (!updates.length) { scanStatus("No update rows matched the expected No. Pendaftaran format. Correct the text and try again."); return; }
   el("updates").value = [el("updates").value.trim(), ...updates].filter(Boolean).join("\n");
   previewUpdates();
   scanStatus(updates.length + " scanned rows sent to the update preview. Check the preview before applying.");
@@ -324,7 +328,7 @@ el("stage-photo-updates").addEventListener("click", () => {
 
 el("create-photo-roster").addEventListener("click", () => {
   const { members } = readPhotoText(el("scan-text").value);
-  if (!members.length) { scanStatus("No rows contained both a name and a recognizable registration number."); return; }
+  if (!members.length) { scanStatus("No rows contained both a name and a recognizable No. Pendaftaran."); return; }
   if (!canReplace()) return;
   ++importVersion;
   loadSheets([{ name: "Scanned roster", members, order: positionOrder(members) }], "Draft from photo · " + members.length + " rows");
@@ -333,7 +337,7 @@ el("create-photo-roster").addEventListener("click", () => {
 });
 el("download").addEventListener("click", async () => {
   if (data().some(({ name, id }) => !name || !id)) {
-    message("Fill in each member’s name and registration number before exporting.", true);
+    message("Fill in each member’s name and No. Pendaftaran before exporting.", true);
     return;
   }
   const members = sortedMembers(data(), selected.order);

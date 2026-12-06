@@ -129,7 +129,7 @@ export function proposeUpdates(text, members) {
     const exact = update.id ? [] : members.filter((m) => normalizedName(m.name) === query);
     const matches = update.id ? (byId.get(identity(update.id)) ?? []) : exact.length ? exact
       : members.filter((m) => normalizedName(m.name).startsWith(query + " "));
-    if (matches.length !== 1) return { line, error: matches.length ? "Multiple members match. Use the registration number or edit the right row directly." : "No member matches. Check the name or registration number." };
+    if (matches.length !== 1) return { line, error: matches.length ? "Multiple members match. Use the No. Pendaftaran or edit the right row directly." : "No member matches. Check the name or No. Pendaftaran." };
     const member = matches[0];
     const changes = keys.filter((key) => key !== "id" && update[key] && update[key] !== member[key])
       .map((key) => ({ key, before: member[key], after: update[key] }));

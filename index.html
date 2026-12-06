@@ -11,41 +11,44 @@
   <script type="module" src="roster.js"></script>
 </head>
 <body>
-  <header class="masthead"><div class="masthead-inner">
+  <header class="masthead roster-masthead"><div class="masthead-inner">
     <div class="brand"><img class="roster-brand-mark" src="brand.svg" alt="" width="35" height="35">Bijak<span>Assets</span></div>
+    <span class="masthead-label">CCJP workspace</span>
   </div></header>
   <main class="page roster-page">
-    <header class="page-header">
-      <h1>Committee roster</h1>
-      <p>Review changes to classes and positions, then export an updated CCJP list.</p>
-    </header>
+    <section class="roster-intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <h1 id="page-title">Committee roster</h1>
+        <p>Update classes, semesters and committee positions. Export an organised list for the next session.</p>
+      </div>
+      <div class="workbook-launch">
+        <div class="workbook-launch-actions">
+          <button id="open-workbook" type="button" class="btn-primary">Open Excel workbook <span aria-hidden="true">↗</span></button>
+          <button id="demo" type="button" class="text-button">Try fictional data</button>
+        </div>
+        <input type="file" id="workbook" aria-label="CCJP Excel file (.xlsx)" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <p id="file-state">.xlsx files stay in this browser.</p>
+        <div id="sheet-control" hidden><label for="sheet">Worksheet</label><select id="sheet"></select></div>
+      </div>
+    </section>
     <div class="workspace roster-workspace">
       <div class="roster-sidebar">
-        <section class="panel" aria-labelledby="workbook-heading">
-          <header class="panel-heading"><h2 id="workbook-heading">Source workbook</h2><button id="demo" type="button" class="text-button">Try fictional data</button></header>
-          <div class="source-body">
-            <label for="workbook">CCJP Excel file (.xlsx)</label>
-            <input type="file" id="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-            <div id="sheet-control" hidden><label for="sheet">Worksheet</label><select id="sheet"></select></div>
-            <p class="hint" id="file-state">Files and student details stay in this browser.</p>
-          </div>
-        </section>
         <div id="updates-home"><section id="quick-updates" class="panel" aria-labelledby="updates-heading">
-          <header class="panel-heading"><h2 id="updates-heading">Quick updates</h2></header>
+          <header class="panel-heading"><span class="tool-mark update-mark" aria-hidden="true"></span><h2 id="updates-heading">Quick updates</h2></header>
           <div class="source-body">
             <label for="updates">Paste one update per line</label>
-            <p class="hint" id="update-format">Enter a registration number or the start of a name, then the field to change. For semester, use <code>sem=4</code>.</p>
-            <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="DEMO001, ABC4A&#10;Member B, Setiausaha" disabled></textarea>
+            <p class="hint" id="update-format">Enter the No. Pendaftaran or the start of a name, then the field to change. For semester, use <code>sem=4</code>.</p>
+            <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="No. Pendaftaran, DAC5A&#10;Nama ringkas, Setiausaha" disabled></textarea>
             <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
             <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
           </div>
         </section></div>
         <section class="panel" aria-labelledby="scan-heading">
-          <header class="panel-heading"><h2 id="scan-heading">Scan paper list</h2></header>
+          <header class="panel-heading"><span class="tool-mark scan-mark" aria-hidden="true"></span><h2 id="scan-heading">Scan paper list</h2></header>
           <div class="source-body photo-body">
             <p class="hint">Choose a clear photo of the printed list. Review the recognized text before using it.</p>
-            <label class="photo-picker" for="roster-photo">Scan photo</label>
-            <input id="roster-photo" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" aria-label="Scan photo">
+            <button id="open-photo" class="btn-secondary" type="button">Choose photo</button>
+            <input id="roster-photo" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" aria-label="Scan photo" hidden>
             <p id="scan-status" class="hint" role="status" hidden></p>
             <div id="scan-review" hidden>
               <label for="scan-text">Recognized text</label>
@@ -64,7 +67,7 @@
         <div id="undo-box" class="undo-box" hidden><span>Member removed from this draft.</span><button id="undo-delete" type="button" class="text-button">Undo</button></div>
         <div id="roster-tools" class="roster-tools" hidden>
           <div class="roster-actions">
-            <div><label for="search">Find a member</label><input id="search" type="search" placeholder="Name or registration number"></div>
+            <div><label for="search">Find a member</label><input id="search" type="search" placeholder="Name or No. Pendaftaran"></div>
             <button id="add" type="button" class="btn-secondary">Add member</button>
           </div>
           <details class="role-order"><summary>Position order</summary>
@@ -74,12 +77,12 @@
         </div>
         <div class="roster-table" role="region" aria-label="Editable roster" tabindex="0">
           <table role="table">
-            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Registration no.</th><th role="columnheader" scope="col">Class</th><th role="columnheader" scope="col">Semester</th><th role="columnheader" scope="col">Position / committee</th><th role="columnheader" scope="col">Action</th></tr></thead>
+            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">No. Pendaftaran</th><th role="columnheader" scope="col">Class</th><th role="columnheader" scope="col">Semester</th><th role="columnheader" scope="col">Position / committee</th><th role="columnheader" scope="col">Action</th></tr></thead>
             <tbody id="roster-rows" role="rowgroup"></tbody>
           </table>
         </div>
         <div class="empty-ledger" id="roster-empty">
-          <span class="empty-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="roster-empty-illustration" aria-hidden="true"><i></i><i></i><i></i></span>
           <p><strong id="empty-title">Open a CCJP roster to get started</strong></p>
           <p id="empty-hint">Choose an Excel file or try the fictional example.</p>
         </div>
