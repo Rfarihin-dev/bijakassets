@@ -42,7 +42,7 @@ export function GET() {
 
 export async function POST(request) {
   const settings = config();
-  if (!settings) return json({ error: "ILMU AI is unavailable. Use Quick updates to enter the change manually." }, 503);
+  if (!settings) return json({ error: "Update by name is temporarily unavailable. Use Quick updates to enter the change manually." }, 503);
   let payload;
   try {
     if (Number(request.headers.get("content-length")) > 3000) return json({ error: "Request too long." }, 413);
@@ -58,7 +58,7 @@ export async function POST(request) {
   }
   const wait = retryAfter(request);
   if (wait) {
-    return json({ error: `ILMU AI is busy. Try again in ${wait} seconds or use Quick updates.` }, 429, { "Retry-After": String(wait) });
+    return json({ error: `Update by name is busy. Try again in ${wait} seconds or use Quick updates.` }, 429, { "Retry-After": String(wait) });
   }
 
   try {
@@ -75,22 +75,22 @@ export async function POST(request) {
     });
     if (!response.ok) {
       console.warn("ILMU roster assistant upstream status", response.status);
-      if ([401, 403].includes(response.status)) return json({ error: "ILMU rejected the server credentials or model access." }, 502);
-      if (response.status === 402 || response.status === 429) return json({ error: "ILMU reached its usage limit. Use Quick updates or try again later." }, 502);
-      return json({ error: "ILMU could not process this request. Try again or use Quick updates." }, 502);
+      if ([401, 403].includes(response.status)) return json({ error: "Update by name is temporarily unavailable. Use Quick updates." }, 502);
+      if (response.status === 402 || response.status === 429) return json({ error: "Update by name reached its usage limit. Use Quick updates or try again later." }, 502);
+      return json({ error: "BijakAssets could not prepare this preview. Try again or use Quick updates." }, 502);
     }
     const completion = await response.json();
     const { className, semester, position } = JSON.parse(completion.choices[0].message.content);
     if (typeof className !== "string" || !/^(?:[\p{L}\p{N} ._-]{1,24})?$/u.test(className)
       || typeof semester !== "string" || !/^\d{0,2}$/.test(semester)
       || typeof position !== "string" || !/^(?:[\p{L}\p{M}\p{N} &/().'-]{1,80})?$/u.test(position)) {
-      return json({ error: "ILMU returned a change the roster cannot use. Try a shorter instruction." }, 502);
+      return json({ error: "BijakAssets could not read the requested change. Try a shorter instruction." }, 502);
     }
     const changes = { className: className.trim(), semester, position: position.trim() };
     if (!Object.values(changes).some(Boolean)) return json({ error: "Specify the new class, semester or position." }, 422);
     return json({ changes });
   } catch (error) {
     console.warn("ILMU roster assistant failed", error.name, error.cause?.code);
-    return json({ error: "Could not reach ILMU. Try again or enter the update manually." }, 502);
+    return json({ error: "Could not prepare your preview. Try again or enter the update manually." }, 502);
   }
 }

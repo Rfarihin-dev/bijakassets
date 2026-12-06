@@ -394,7 +394,7 @@ function renderChangeList(list, entries, source) {
   list.replaceChildren(...entries.map((proposal) => {
     const item = document.createElement("li");
     const details = proposal.error || (proposal.changes.length ? proposal.changes.map(({ key, before, after }) => labels[key] + ": " + (before || "blank") + " → " + after).join(" · ") : "No change.");
-    const origin = source === "ilmu" ? "ILMU draft" : "Line " + proposal.line;
+    const origin = source === "ilmu" ? "Draft" : "Line " + proposal.line;
     if (proposal.error) item.classList.add("match-warning");
     item.textContent = origin + " · " + (proposal.member ? proposal.member.name + " · " : "") + details;
     return item;
@@ -422,14 +422,14 @@ function matchAssistTarget() {
 assistTarget.addEventListener("input", matchAssistTarget);
 assist.addEventListener("toggle", async () => {
   if (!assist.open || !assistForm.hidden) return;
-  assistStatus.textContent = "Checking ILMU availability…";
+  assistStatus.textContent = "Loading…";
   try {
     const response = await fetch("/api/roster-assist", { signal: AbortSignal.timeout(5000) });
     if (!response.ok || !(await response.json()).available) throw new Error();
     assistForm.hidden = false;
-    assistStatus.textContent = "Describe a class, semester or position change in Malay or English. ILMU AI drafts it for you to review.";
+    assistStatus.textContent = "";
   } catch {
-    assistStatus.textContent = "ILMU AI is unavailable. You can still preview updates manually.";
+    assistStatus.textContent = "Update by name is temporarily unavailable. You can still use Quick updates.";
   }
 });
 
@@ -463,7 +463,7 @@ assistForm.addEventListener("submit", async (event) => {
   const sheet = selected;
   const submit = el("assist-submit");
   submit.disabled = true;
-  assistStatus.textContent = "Drafting with ILMU…";
+  assistStatus.textContent = "Preparing your preview…";
   try {
     const response = await fetch("/api/roster-assist", {
       method: "POST",
@@ -474,7 +474,7 @@ assistForm.addEventListener("submit", async (event) => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
     if (selected !== sheet || clean(targetInput.value) !== target || clean(instructionInput.value) !== instruction) {
-      assistStatus.textContent = "The selected draft changed. Draft it again with ILMU AI.";
+      assistStatus.textContent = "The selected draft changed. Preview the update again.";
       return;
     }
     const fields = [["kelas", result.changes.className], ["sem", result.changes.semester], ["jawatan", result.changes.position]];
@@ -485,7 +485,7 @@ assistForm.addEventListener("submit", async (event) => {
       return;
     }
     showProposals([proposal], "ilmu");
-    assistStatus.textContent = proposal.changes.length ? "Review the ILMU draft below before applying." : "The member already has these details.";
+    assistStatus.textContent = proposal.changes.length ? "Review the draft below before applying." : "The member already has these details.";
   } catch (error) {
     assistStatus.textContent = error.message || "Could not draft the update. Try again or enter it manually.";
   } finally {

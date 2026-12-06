@@ -7,6 +7,9 @@
 .roster-assist summary { width: fit-content; color: var(--accent-dark); font-size: 13px; font-weight: 700; cursor: pointer; }
 #assist-form { display: grid; gap: 7px; margin: 10px 0; }
 #assist-form label + input, #assist-form .hint { margin-top: 0; }
+#assist-form input, #assist-form textarea { font: inherit; font-size: 16px; line-height: 1.4; padding: 8px 10px; background: var(--white); }
+#assist-form textarea { min-height: 72px; }
+#assist-form input::placeholder, #assist-form textarea::placeholder { color: #60736d; opacity: 1; }
 #assist-form button { justify-self: start; min-height: 40px; }
 .match-status[data-error="true"], #changes .match-warning {
   box-sizing: border-box;

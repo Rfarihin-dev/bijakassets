@@ -17,9 +17,9 @@ All roster files, photos and edits stay in the browser session. The app suggests
 
 Choose a clear PNG, JPEG or WebP photo. The first scan downloads OCR software and language data. The image itself is read in the browser. The review shows the photo alongside editable text. Compare the detected changes with the current roster or preview the rows for a new roster. Confirm after checking names, registration numbers and fields against the photo.
 
-## ILMU AI
+## Update by name
 
-Open **ILMU AI** in Quick updates, enter the member separately, then describe the requested class, semester or position change in Malay or English. The browser matches the member before it sends the change description to ILMU. Review the proposed values and apply them to update the roster.
+Open **Update by name** in Quick updates, enter the member separately, then describe the requested class, semester or position change in Malay or English. The browser matches the member before it sends the change description to ILMU. Review the proposed values and apply them to update the roster.
 
 Set `ILMU_API_KEY` and `ILMU_MODEL` in the deployment environment to enable the assistant. ILMU AI limits request volume per server instance. Quick updates stays available if the assistant is busy.
 

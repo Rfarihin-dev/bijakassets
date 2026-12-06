@@ -45,7 +45,8 @@
             <p id="update-target-status" class="hint match-status" role="status" hidden></p>
             <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
             <details id="roster-assist" class="roster-assist">
-              <summary>ILMU AI</summary>
+              <summary>Update by name</summary>
+              <p class="hint">Use a short name and describe the change. BijakAssets helps you review it and reorders the roster when you apply it.</p>
               <p id="assist-status" class="hint" role="status"></p>
               <form id="assist-form" hidden autocomplete="off">
                 <label for="assist-target">Member</label>
@@ -53,8 +54,8 @@
                 <p id="assist-target-status" class="hint match-status" role="status" hidden></p>
                 <label for="assist-message">Change to make</label>
                 <textarea id="assist-message" rows="2" placeholder="Jadikan Timbalan Pengerusi" aria-describedby="assist-privacy" maxlength="300" required></textarea>
-                <p id="assist-privacy" class="hint">Only the change text is sent to ILMU. Enter names and registration numbers in Member.</p>
-                <button id="assist-submit" type="submit" class="btn-secondary">Draft with ILMU AI</button>
+                <p id="assist-privacy" class="hint">The change description is processed online. Keep names and No. Pendaftaran in the Member field.</p>
+                <button id="assist-submit" type="submit" class="btn-secondary">Preview change</button>
               </form>
             </details>
             <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
