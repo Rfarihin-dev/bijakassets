@@ -8,7 +8,22 @@
 #assist-form { display: grid; gap: 7px; margin: 10px 0; }
 #assist-form label + input, #assist-form .hint { margin-top: 0; }
 #assist-form button { justify-self: start; min-height: 40px; }
-.match-status[data-error="true"] { color: var(--warn); }
+.match-status[data-error="true"], #changes .match-warning {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0 10px;
+  padding: 9px 11px;
+  border: 1px solid #d39b46;
+  border-left: 4px solid #a85d09;
+  border-radius: 5px;
+  background: #fff3d7;
+  color: #653608;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.match-status[data-error="true"]::before, #changes .match-warning::before { content: "⚠ "; }
+#assist-target[aria-invalid="true"] { border-color: #a85d09; }
 #sheet-control { margin-top: 14px; }
 select { width: 100%; padding: 6px; color: var(--ink); background: white; border: 1px solid #a9b7b2; border-radius: 4px; font: inherit; }
 #updates { margin: 8px 0 10px; min-height: 90px; }
@@ -52,6 +67,10 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .roster-table td[data-field="name"] { position: relative; }
 .roster-table td[data-field="name"] textarea { padding-left: 32px; }
 .roster-rank { position: absolute; top: 15px; left: 23px; pointer-events: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rank-movement { display: table; margin: 3px 0 0 0; padding: 3px 7px; border-radius: 4px; background: #d6efdf; color: #125336; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.rank-movement[data-direction="down"] { background: #f6e8d2; color: #653608; }
+.roster-table tr[data-moved="up"] > td:first-child { background: #e8f7ee; }
+.roster-table tr[data-moved="down"] > td:first-child { background: #fbf2e6; }
 .roster-table .remove-member { color: #963e2e; margin-top: 5px; }
 .undo-box { padding: 9px 17px; display: flex; align-items: center; gap: 9px; background: var(--warn-bg); border-bottom: 1px solid var(--rule); font-size: 13px; }
 .full-table { inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: clamp(6px, 2vw, 24px); margin: 0; border: 0; background: var(--paper); color: var(--ink); }

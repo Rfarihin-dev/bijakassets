@@ -77,10 +77,23 @@ function showDuplicateFlags() {
   renderStats();
 }
 
-function renderRows(animate = false) {
+function reorderRows(sorted, changedMembers) {
+  const previous = new Map(data().map((member, index) => [member, index + 1]));
+  const movements = new Map();
+  sorted.forEach((member, index) => {
+    const from = previous.get(member);
+    if (from !== index + 1 && (!changedMembers || changedMembers.has(member))) {
+      movements.set(member, { from, to: index + 1 });
+    }
+  });
+  selected.members = sorted;
+  renderRows(movements);
+}
+
+function renderRows(movements) {
   const query = clean(el("search").value).toLowerCase();
   const list = el("roster-rows");
-  const motion = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = movements instanceof Map && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const previousTops = motion ? new Map([...list.rows].map((row) => [rowMembers.get(row), row.getBoundingClientRect().top])) : null;
   list.replaceChildren();
   for (const [index, member] of data().entries()) {
@@ -122,8 +135,7 @@ function renderRows(animate = false) {
         input.value = member.position;
         const sorted = sortedMembers(data(), selected.order);
         if (sorted.every((record, index) => record === data()[index])) return;
-        selected.members = sorted;
-        renderRows(true);
+        reorderRows(sorted, new Set([member]));
         message("Roster reordered by position.");
       });
       td.append(fieldLabel, input);
@@ -133,6 +145,17 @@ function renderRows(animate = false) {
         rank.textContent = index + 1;
         rank.setAttribute("aria-hidden", "true");
         td.append(rank);
+        const movement = movements instanceof Map ? movements.get(member) : undefined;
+        if (movement) {
+          const up = movement.to < movement.from;
+          const marker = document.createElement("span");
+          marker.className = "rank-movement";
+          marker.dataset.direction = up ? "up" : "down";
+          marker.textContent = `${up ? "↑" : "↓"} #${movement.from} → #${movement.to}`;
+          marker.setAttribute("aria-label", `Moved ${up ? "up" : "down"} from position ${movement.from} to ${movement.to}`);
+          tr.dataset.moved = marker.dataset.direction;
+          td.append(marker);
+        }
       }
       if (key === "id") {
         const hint = document.createElement("small");
@@ -276,7 +299,7 @@ el("sheet").addEventListener("change", () => {
   selectSheet(Number(el("sheet").value));
   message("Worksheet selected. Edits to other worksheets stay available until this tab closes.");
 });
-el("search").addEventListener("input", renderRows);
+el("search").addEventListener("input", () => renderRows());
 function setMatchStatus(status, text, error = false) {
   status.textContent = text;
   status.hidden = !text;
@@ -309,6 +332,7 @@ function renderChangeList(list, entries, source) {
     const item = document.createElement("li");
     const details = proposal.error || (proposal.changes.length ? proposal.changes.map(({ key, before, after }) => labels[key] + ": " + (before || "blank") + " → " + after).join(" · ") : "No change.");
     const origin = source === "ilmu" ? "ILMU draft" : "Line " + proposal.line;
+    if (proposal.error) item.classList.add("match-warning");
     item.textContent = origin + " · " + (proposal.member ? proposal.member.name + " · " : "") + details;
     return item;
   }));
@@ -410,9 +434,11 @@ el("apply").addEventListener("click", () => applyUpdates(proposals, previewSourc
 
 function applyUpdates(entries, source) {
   let count = 0;
+  const changedPositions = new Set();
   for (const { member, changes } of entries) {
     if (!changes?.length) continue;
     changes.forEach(({ key, after }) => { member[key] = after; });
+    if (changes.some(({ key }) => key === "position")) changedPositions.add(member);
     count++;
   }
   if (!count) return;
@@ -426,9 +452,8 @@ function applyUpdates(entries, source) {
     assistStatus.textContent = "Change applied to the roster.";
   }
   clearPreview();
-  selected.members = sortedMembers(data(), selected.order);
   dirty = true;
-  renderRows(true);
+  reorderRows(sortedMembers(data(), selected.order), changedPositions);
   message(count + (count === 1 ? " member updated." : " members updated.") + " Rows have been sorted by position."
     + (remaining.length ? " Unmatched updates are still in the input." : ""));
 }
@@ -436,9 +461,8 @@ el("sort").addEventListener("click", () => {
   const customOrder = [...new Map(el("order").value.split(/\r?\n/).map(clean).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
   selected.order = customOrder.length ? customOrder : positionOrder(data());
   el("order").value = selected.order.join("\n");
-  selected.members = sortedMembers(data(), selected.order);
   dirty = true;
-  renderRows(true);
+  reorderRows(sortedMembers(data(), selected.order));
   message("Roster sorted by position.");
 });
 el("add").addEventListener("click", () => {
