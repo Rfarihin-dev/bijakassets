@@ -159,7 +159,7 @@ export function memberGender({ name, gender }) {
   if (gender) return gender === "?" ? "" : gender;
   const text = clean(name).normalize("NFKC").toLowerCase();
   const male = /\p{L}\s+(?:bin|a\s*[/.-]\s*l|al)\s+\p{L}/u.test(text);
-  const female = /\p{L}\s+(?:binti|a\s*[/.-]\s*p|ap)\s+\p{L}/u.test(text);
+  const female = /\p{L}\s+(?:binti|bt\.?|a\s*[/.-]\s*p|ap)\s+\p{L}/u.test(text);
   return male === female ? "" : male ? "L" : "P";
 }
 
@@ -199,13 +199,16 @@ export function sortedMembers(members, order) {
   });
   return ranked.sort((a, b) => a.priority - b.priority
     || (a.priority === 2 ? a.rank - b.rank : 0) || collator.compare(a.base, b.base) || a.number - b.number
-    || (isBureau(a.base) ? Number(isBureauLead(b.member)) - Number(isBureauLead(a.member))
+    || (isCommitteeGroup(a.base) ? Number(isBureauLead(b.member)) - Number(isBureauLead(a.member))
       || (a.member.sourceRow ?? Infinity) - (b.member.sourceRow ?? Infinity) : 0)
     || collator.compare(a.member.name, b.member.name)).map(({ member }) => member);
 }
 
-export function isBureau(position) {
-  return /^(?:ketua )?biro\b/.test(roleKey(position));
+const executivePositions = new Set(leadershipOrder.map(positionRankKey));
+
+export function isCommitteeGroup(position) {
+  const { base, family } = positionGroup(positionRankKey(position));
+  return Boolean(base) && !/^(?:ahli|exco|ajk)$/.test(family) && !executivePositions.has(base);
 }
 
 export function isBureauLead(member) {
