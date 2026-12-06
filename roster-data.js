@@ -152,10 +152,10 @@ export function readUpdate(line) {
   const parts = line.split(line.includes("|") ? "|" : ",").map(clean);
   if (/^\d{1,3}[.)]?$/.test(parts[0]) && parts.length >= 5) parts.shift();
   const idIndex = parts.findIndex(isRegistration);
-  if (!parts[0] || parts.length < 2) return null;
+  if (!parts[0]) return null;
   const legacy = idIndex === 1 && parts.length >= 3;
   const target = legacy ? parts[1] : parts[0];
-  const update = { id: isRegistration(target) ? target : "", target, name: legacy ? parts[0] : "", className: "", semester: "", position: "" };
+  const update = { target, name: legacy ? parts[0] : "", className: "", semester: "", position: "" };
   const position = [];
   for (const part of parts.slice(legacy ? 2 : 1).filter(Boolean)) {
     const named = part.match(/^(name|nama|class|kelas|sem(?:ester)?|position|jawatan)\s*[:=]\s*(.+)$/i);
@@ -170,7 +170,7 @@ export function readUpdate(line) {
   }
   update.position ||= position.join(", ");
   update.position = normalizePosition(update.position);
-  return keys.some((key) => key !== "id" && update[key]) ? update : null;
+  return update;
 }
 
 function isRegistration(value) {
@@ -179,27 +179,39 @@ function isRegistration(value) {
     && !/^[A-Z]{2,6}[1-9][A-Z]$/.test(key);
 }
 
-export function proposeUpdates(text, members) {
+export function createMemberMatcher(members) {
+  const normalizedName = (value) => clean(value).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
   const byId = new Map();
   for (const member of members) {
     const id = identity(member.id);
     if (id) byId.set(id, [...(byId.get(id) ?? []), member]);
   }
+  const names = members.map((member) => ({ member, name: ` ${normalizedName(member.name)} ` }));
+  return (target) => {
+    const id = identity(target);
+    const byRegistration = byId.has(id) || isRegistration(target);
+    const query = normalizedName(target);
+    const matches = byRegistration ? (byId.get(id) ?? [])
+      : names.filter(({ name }) => query && name.includes(` ${query} `)).map(({ member }) => member);
+    if (matches.length > 1) return { ambiguous: true, error: byRegistration
+      ? "Multiple members share this No. Pendaftaran. Enter the full name or edit the right row directly."
+      : `${matches.length} members match “${target}”. Enter a fuller name or use the No. Pendaftaran.` };
+    if (!matches.length) return { error: "No member matches. Check the name or No. Pendaftaran." };
+    return { member: matches[0] };
+  };
+}
+
+export function proposeUpdates(text, members) {
+  const matchMember = createMemberMatcher(members);
   const lines = text.split(/\r?\n/).map((line, index) => ({ line: index + 1, update: clean(line) })).filter((entry) => entry.update);
   const parsed = lines.map(({ line, update }) => ({ line, parsed: readUpdate(update) }));
-  const normalizedName = (value) => clean(value).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
-  const names = members.map((member) => ({ member, name: ` ${normalizedName(member.name)} ` }));
   const resolved = parsed.map(({ line, parsed: update }) => {
     if (!update) return { line, error: "Could not read this update." };
-    const query = normalizedName(update.target);
-    const matches = update.id ? (byId.get(identity(update.id)) ?? [])
-      : names.filter(({ name }) => query && name.includes(` ${query} `)).map(({ member }) => member);
-    if (matches.length > 1) return { line, error: update.id
-      ? "Multiple members share this No. Pendaftaran. Enter the full name or edit the right row directly."
-      : "Multiple members match. Enter a fuller name or the No. Pendaftaran." };
-    if (!matches.length) return { line, error: "No member matches. Check the name or No. Pendaftaran." };
-    const member = matches[0];
-    const changes = keys.filter((key) => key !== "id" && update[key] && update[key] !== member[key])
+    const { member, error } = matchMember(update.target);
+    if (!member) return { line, error };
+    const fields = keys.filter((key) => key !== "id" && update[key]);
+    if (!fields.length) return { line, error: "Enter what to change after the member name or No. Pendaftaran." };
+    const changes = fields.filter((key) => update[key] !== member[key])
       .map((key) => ({ key, before: member[key], after: update[key] }));
     return { line, member, changes };
   });

@@ -1,4 +1,4 @@
-import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
+import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, createMemberMatcher, readUpdate, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
 
 const el = (id) => document.getElementById(id);
@@ -182,6 +182,9 @@ function selectSheet(index) {
   el("updates").value = "";
   el("assist-target").value = "";
   el("assist-message").value = "";
+  setMatchStatus(el("update-target-status"), "");
+  setMatchStatus(el("assist-target-status"), "");
+  el("assist-target").removeAttribute("aria-invalid");
   el("order").value = selected.order.join("\n");
   clearPreview();
   el("undo-box").hidden = deleted?.sheet !== selected;
@@ -274,7 +277,20 @@ el("sheet").addEventListener("change", () => {
   message("Worksheet selected. Edits to other worksheets stay available until this tab closes.");
 });
 el("search").addEventListener("input", renderRows);
-el("updates").addEventListener("input", clearPreview);
+function setMatchStatus(status, text, error = false) {
+  status.textContent = text;
+  status.hidden = !text;
+  status.dataset.error = error;
+}
+
+el("updates").addEventListener("input", ({ target: input }) => {
+  clearPreview();
+  const start = input.value.slice(0, input.selectionStart).lastIndexOf("\n") + 1;
+  const line = input.value.slice(start).split("\n", 1)[0];
+  const target = readUpdate(line)?.target;
+  const match = target ? createMemberMatcher(data())(target) : null;
+  setMatchStatus(el("update-target-status"), match?.ambiguous ? match.error : "", Boolean(match?.ambiguous));
+});
 function previewUpdates() {
   showProposals(proposeUpdates(el("updates").value, data()), "manual");
   if (!proposals.length) message("Paste an update first.", true);
@@ -302,6 +318,21 @@ el("preview-updates").addEventListener("click", previewUpdates);
 const assist = el("roster-assist");
 const assistForm = el("assist-form");
 const assistStatus = el("assist-status");
+const assistTarget = el("assist-target");
+
+function matchAssistTarget() {
+  const target = clean(assistTarget.value);
+  const match = !target ? {} : /[\r\n|,]/.test(target)
+    ? { error: "Enter one name or No. Pendaftaran." }
+    : createMemberMatcher(data())(target);
+  const detail = match.error || (match.member ? `Matched ${match.member.name || match.member.id}` : "");
+  setMatchStatus(el("assist-target-status"), detail, Boolean(match.error));
+  if (match.error) assistTarget.setAttribute("aria-invalid", "true");
+  else assistTarget.removeAttribute("aria-invalid");
+  return match;
+}
+
+assistTarget.addEventListener("input", matchAssistTarget);
 assist.addEventListener("toggle", async () => {
   if (!assist.open || !assistForm.hidden) return;
   assistStatus.textContent = "Checking ILMU availability…";
@@ -325,13 +356,12 @@ assistForm.addEventListener("submit", async (event) => {
     assistStatus.textContent = "Open a roster or try fictional data first.";
     return;
   }
-  const targetInput = el("assist-target");
+  const targetInput = assistTarget;
   const instructionInput = el("assist-message");
   const target = clean(targetInput.value);
   const instruction = clean(instructionInput.value);
-  const [match] = /[|,\r\n]/.test(target) ? [] : proposeUpdates(`${target} | sem=1`, data());
-  if (!match?.member) {
-    assistStatus.textContent = match?.error || "Enter one name or No. Pendaftaran.";
+  const match = matchAssistTarget();
+  if (!match.member) {
     targetInput.select();
     return;
   }

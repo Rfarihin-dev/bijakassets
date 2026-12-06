@@ -41,14 +41,16 @@
           <div class="source-body">
             <label for="updates">Paste one update per line</label>
             <p class="hint" id="update-format">Enter the No. Pendaftaran or a unique part of the name, then the field to change. For semester, use <code>sem=4</code>.</p>
-            <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="No. Pendaftaran, DAC5A&#10;Nama ringkas, Setiausaha" disabled></textarea>
+            <textarea id="updates" rows="4" aria-describedby="update-format update-target-status" spellcheck="false" placeholder="No. Pendaftaran, DAC5A&#10;Nama ringkas, Setiausaha" disabled></textarea>
+            <p id="update-target-status" class="hint match-status" role="status" hidden></p>
             <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
             <details id="roster-assist" class="roster-assist">
               <summary>Ask ILMU</summary>
               <p id="assist-status" class="hint" role="status"></p>
               <form id="assist-form" hidden autocomplete="off">
                 <label for="assist-target">Member</label>
-                <input id="assist-target" type="text" placeholder="Short name or No. Pendaftaran" maxlength="180" required>
+                <input id="assist-target" type="text" placeholder="Short name or No. Pendaftaran" aria-describedby="assist-target-status" maxlength="180" required>
+                <p id="assist-target-status" class="hint match-status" role="status" hidden></p>
                 <label for="assist-message">Change to make</label>
                 <textarea id="assist-message" rows="2" placeholder="Jadikan Timbalan Pengerusi" aria-describedby="assist-privacy" maxlength="300" required></textarea>
                 <p id="assist-privacy" class="hint">Only the change text is sent to ILMU. Enter names and registration numbers in Member.</p>

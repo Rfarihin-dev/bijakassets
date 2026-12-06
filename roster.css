@@ -8,6 +8,7 @@
 #assist-form { display: grid; gap: 7px; margin: 10px 0; }
 #assist-form label + input, #assist-form .hint { margin-top: 0; }
 #assist-form button { justify-self: start; min-height: 40px; }
+.match-status[data-error="true"] { color: var(--warn); }
 #sheet-control { margin-top: 14px; }
 select { width: 100%; padding: 6px; color: var(--ink); background: white; border: 1px solid #a9b7b2; border-radius: 4px; font: inherit; }
 #updates { margin: 8px 0 10px; min-height: 90px; }
