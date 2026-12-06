@@ -93,7 +93,19 @@ export function resolveExistingPosition(value, knownPositions) {
   if (error) return { error };
   const normalized = normalizePosition(value, titles);
   const match = titles.find((title) => positionRankKey(title) === positionRankKey(normalized));
-  return match ? { position: match } : {
+  if (match) return { position: match };
+  const numbered = positionRankKey(normalized).match(roleNumber);
+  if (numbered) {
+    const family = titles.find((title) => {
+      const key = positionRankKey(title);
+      return (key.match(roleNumber)?.[1] ?? key) === numbered[1];
+    });
+    if (family) {
+      const base = roleKey(family).match(roleNumber)?.[1] ?? roleKey(family);
+      return { position: formatPositionKey(base + " " + numbered[2]) };
+    }
+  }
+  return {
     error: "No existing position matches. Choose a title from the Position options.",
   };
 }
