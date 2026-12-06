@@ -12,6 +12,7 @@ let sheets = [];
 let selected = null;
 let proposals = [];
 let previewSource = null;
+let assistPending = false;
 let dirty = false;
 let importVersion = 0;
 let xlsxReady;
@@ -58,6 +59,8 @@ function renderStats() {
   el("roster-footer").hidden = !selected;
   el("updates").disabled = !selected;
   el("preview-updates").disabled = !selected;
+  el("assist-start").hidden = Boolean(selected);
+  el("assist-submit").disabled = !selected || assistPending;
 }
 
 function showDuplicateFlags() {
@@ -251,6 +254,7 @@ function selectSheet(index) {
   el("updates").value = "";
   el("assist-target").value = "";
   el("assist-message").value = "";
+  el("assist-status").textContent = "";
   setMatchStatus(el("update-target-status"), "");
   setMatchStatus(el("assist-target-status"), "");
   el("assist-target").removeAttribute("aria-invalid");
@@ -338,7 +342,10 @@ el("demo").addEventListener("click", () => {
   const members = sample.map((member) => ({ ...member }));
   loadSheets([{ name: "Fictional example", members, order: positionOrder(members) }], "Fictional roster · 3 members");
   el("updates").value = "Member C, Timbalan Pengerusi";
-  message("Fictional data loaded. Preview the sample update to see the changes.");
+  el("assist-target").value = "Member C";
+  el("assist-message").value = "Jadikan Timbalan Pengerusi 2";
+  matchAssistTarget();
+  message("Fictional data loaded. Select Preview change to try the sample.");
 });
 
 el("sheet").addEventListener("change", () => {
@@ -380,6 +387,7 @@ el("updates").addEventListener("input", ({ target: input }) => {
 function previewUpdates() {
   showProposals(proposeUpdates(el("updates").value, data()), "manual");
   if (!proposals.length) message("Paste an update first.", true);
+  else el("change-preview-title").focus();
 }
 
 function showProposals(next, source) {
@@ -402,7 +410,6 @@ function renderChangeList(list, entries, source) {
 }
 el("preview-updates").addEventListener("click", previewUpdates);
 
-const assist = el("roster-assist");
 const assistForm = el("assist-form");
 const assistStatus = el("assist-status");
 const assistTarget = el("assist-target");
@@ -420,25 +427,14 @@ function matchAssistTarget() {
 }
 
 assistTarget.addEventListener("input", matchAssistTarget);
-assist.addEventListener("toggle", async () => {
-  if (!assist.open || !assistForm.hidden) return;
-  assistStatus.textContent = "Loading…";
-  try {
-    const response = await fetch("/api/roster-assist", { signal: AbortSignal.timeout(5000) });
-    if (!response.ok || !(await response.json()).available) throw new Error();
-    assistForm.hidden = false;
-    assistStatus.textContent = "";
-  } catch {
-    assistStatus.textContent = "Update by name is temporarily unavailable. You can still use Quick updates.";
-  }
-});
-
 assistForm.addEventListener("input", () => {
+  assistStatus.textContent = "";
   if (previewSource === "ilmu") clearPreview();
 });
 
 assistForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (assistPending) return;
   if (!selected) {
     assistStatus.textContent = "Open a roster or try fictional data first.";
     return;
@@ -461,8 +457,9 @@ assistForm.addEventListener("submit", async (event) => {
     return;
   }
   const sheet = selected;
-  const submit = el("assist-submit");
-  submit.disabled = true;
+  clearPreview();
+  assistPending = true;
+  renderStats();
   assistStatus.textContent = "Preparing your preview…";
   try {
     const response = await fetch("/api/roster-assist", {
@@ -489,7 +486,8 @@ assistForm.addEventListener("submit", async (event) => {
   } catch (error) {
     assistStatus.textContent = error.message || "Could not draft the update. Try again or enter it manually.";
   } finally {
-    submit.disabled = false;
+    assistPending = false;
+    renderStats();
   }
 });
 

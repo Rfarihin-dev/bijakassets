@@ -3,8 +3,11 @@
 .roster-sidebar { display: grid; gap: 16px; min-width: 0; }
 .roster-sidebar .hint { margin: 7px 0 0; }
 .roster-sidebar label + input, .roster-sidebar label + select { margin-top: 5px; }
-.roster-assist { width: 100%; margin-top: 12px; padding: 9px 0 0; border-top: 1px solid var(--rule); }
-.roster-assist summary { width: fit-content; color: var(--accent-dark); font-size: 13px; font-weight: 700; cursor: pointer; }
+.batch-updates { width: 100%; margin-top: 14px; padding-top: 5px; border-top: 1px solid var(--rule); }
+.batch-updates summary { width: fit-content; padding-block: 8px; color: var(--accent-dark); font-size: 13px; font-weight: 700; cursor: pointer; }
+#change-preview { width: 100%; margin-top: 12px; }
+#change-preview-title { font-size: 15px; }
+#assist-status:empty { display: none; }
 #assist-form { display: grid; gap: 7px; margin: 10px 0; }
 #assist-form label + input, #assist-form .hint { margin-top: 0; }
 #updates, #assist-form input, #assist-form textarea { font: inherit; font-size: 14px; line-height: 1.4; }
@@ -12,6 +15,7 @@
 #assist-form textarea { min-height: 72px; }
 #assist-form input::placeholder, #assist-form textarea::placeholder { color: #60736d; opacity: 1; }
 #assist-form button { justify-self: start; min-height: 40px; }
+.full-table #assist-form { width: min(100%, 560px); }
 .match-status[data-error="true"], #changes .match-warning {
   box-sizing: border-box;
   width: 100%;

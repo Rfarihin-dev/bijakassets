@@ -7,8 +7,8 @@ BijakAssets helps a CCJP roster keeper open an existing Excel list, review class
 ## Committee roster
 
 1. Open a .xlsx file and choose the worksheet. The importer recognizes the CCJP headers and expands merged J/KUASA cells only across their merge ranges.
-2. Edit a row directly or paste one update per line. Start with the registration number or a unique part of the member's name and provide only the fields to change. Example: `DEMO001, ABC4A`, `Member B, Setiausaha`, or `DEMO001, sem=4`. To update a name, use `DEMO001, name=Member Alpha`.
-3. Choose Preview updates. A unique match shows the previous and proposed values. If several members match, enter a fuller name or the No. Pendaftaran.
+2. In **Update by name**, enter a short name and describe the change. For multiple lines at once, expand **Batch updates**. For example, paste `Member B, Setiausaha` or `DEMO001, sem=4`. To update a name via Batch updates, use `DEMO001, name=Member Alpha`. You can also edit rows directly.
+3. Preview the changes before applying them. If several members match, enter a fuller name or the No. Pendaftaran.
 4. The roster reorders by position when changes are applied. Numbered positions use Roman numerals, such as Timbalan Pengerusi II. The default order lists leadership first, followed by committees and members. Set your own hierarchy under Position order if needed. Export Excel creates a new workbook for the selected sheet with a separate Semester column. It does not clone the source workbook layout, signatures, extra columns, or other worksheets.
 
 All roster files, photos and edits stay in the browser session. The app suggests semester when importing class codes such as ABC4A. Quick class changes preserve the existing semester unless a semester is supplied. Use **Full table** to expand the ledger and **Undo** to reverse the last row deletion.
@@ -19,9 +19,9 @@ Choose a clear PNG, JPEG or WebP photo. The first scan downloads OCR software an
 
 ## Update by name
 
-Open **Update by name** in Quick updates, enter the member separately, then describe the requested class, semester or position change in Malay or English. The browser matches the member before it sends the change description to ILMU. Review the proposed values and apply them to update the roster.
+In **Update by name**, enter the member separately, then describe the requested class, semester or position change in Malay or English. The browser matches the member before it sends the change description to ILMU. Review the proposed values and apply them to update the roster.
 
-Set `ILMU_API_KEY` and `ILMU_MODEL` in the deployment environment to enable the assistant. ILMU AI limits request volume per server instance. Quick updates stays available if the assistant is busy.
+Set `ILMU_API_KEY` and `ILMU_MODEL` in the deployment environment to enable the assistant. ILMU AI limits request volume per server instance. Batch updates stays available if the assistant is busy.
 
 ## Run locally
 

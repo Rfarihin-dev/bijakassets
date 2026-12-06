@@ -37,28 +37,32 @@
     <div class="workspace roster-workspace">
       <div class="roster-sidebar">
         <div id="updates-home"><section id="quick-updates" class="panel" aria-labelledby="updates-heading">
-          <header class="panel-heading"><span class="tool-mark update-mark" aria-hidden="true"></span><h2 id="updates-heading">Quick updates</h2></header>
+          <header class="panel-heading"><span class="tool-mark update-mark" aria-hidden="true"></span><h2 id="updates-heading">Update by name</h2></header>
           <div class="source-body">
-            <label for="updates">Paste one update per line</label>
-            <p class="hint" id="update-format">Enter the No. Pendaftaran or a unique part of the name, then the field to change. For semester, use <code>sem=4</code>.</p>
-            <textarea id="updates" rows="4" aria-describedby="update-format update-target-status" spellcheck="false" placeholder="No. Pendaftaran, DAC5A&#10;Nama ringkas, Setiausaha" disabled></textarea>
-            <p id="update-target-status" class="hint match-status" role="status" hidden></p>
-            <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
-            <details id="roster-assist" class="roster-assist">
-              <summary>Update by name</summary>
-              <p class="hint">Use a short name and describe the change. BijakAssets helps you review it and reorders the roster when you apply it.</p>
-              <p id="assist-status" class="hint" role="status"></p>
-              <form id="assist-form" hidden autocomplete="off">
+              <p class="hint">Type a short name and say what should change.</p>
+              <p id="assist-start" class="hint">Open a roster or select Try fictional data to start.</p>
+              <form id="assist-form" autocomplete="off">
                 <label for="assist-target">Member</label>
                 <input id="assist-target" type="text" placeholder="Short name or No. Pendaftaran" aria-describedby="assist-target-status" maxlength="180" required>
                 <p id="assist-target-status" class="hint match-status" role="status" hidden></p>
                 <label for="assist-message">Change to make</label>
                 <textarea id="assist-message" rows="2" placeholder="Jadikan Timbalan Pengerusi" aria-describedby="assist-privacy" maxlength="300" required></textarea>
                 <p id="assist-privacy" class="hint">The change description is processed online. Keep names and No. Pendaftaran in the Member field.</p>
-                <button id="assist-submit" type="submit" class="btn-secondary">Preview change</button>
+                <button id="assist-submit" type="submit" class="btn-primary" disabled>Preview change</button>
               </form>
+            <p id="assist-status" class="hint" role="status"></p>
+            <div id="change-preview" hidden>
+              <h3 id="change-preview-title" tabindex="-1">Review changes</h3>
+              <ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button>
+            </div>
+            <details class="batch-updates">
+              <summary>Batch updates</summary>
+              <label for="updates">Paste one update per line</label>
+              <p class="hint" id="update-format">Enter the No. Pendaftaran or a unique part of the name, then the field to change. For semester, use <code>sem=4</code>.</p>
+              <textarea id="updates" rows="4" aria-describedby="update-format update-target-status" spellcheck="false" placeholder="No. Pendaftaran, DAC5A&#10;Nama ringkas, Setiausaha" disabled></textarea>
+              <p id="update-target-status" class="hint match-status" role="status" hidden></p>
+              <button type="button" id="preview-updates" class="btn-secondary" disabled>Preview batch</button>
             </details>
-            <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
           </div>
         </section></div>
         <section class="panel" aria-labelledby="scan-heading">

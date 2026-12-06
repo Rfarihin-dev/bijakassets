@@ -42,7 +42,7 @@ export function GET() {
 
 export async function POST(request) {
   const settings = config();
-  if (!settings) return json({ error: "Update by name is temporarily unavailable. Use Quick updates to enter the change manually." }, 503);
+  if (!settings) return json({ error: "Update by name is temporarily unavailable. You can enter the change under Batch updates." }, 503);
   let payload;
   try {
     if (Number(request.headers.get("content-length")) > 3000) return json({ error: "Request too long." }, 413);
@@ -58,7 +58,7 @@ export async function POST(request) {
   }
   const wait = retryAfter(request);
   if (wait) {
-    return json({ error: `Update by name is busy. Try again in ${wait} seconds or use Quick updates.` }, 429, { "Retry-After": String(wait) });
+    return json({ error: `Update by name is busy. Try again in ${wait} seconds or use Batch updates.` }, 429, { "Retry-After": String(wait) });
   }
 
   try {
@@ -75,9 +75,9 @@ export async function POST(request) {
     });
     if (!response.ok) {
       console.warn("ILMU roster assistant upstream status", response.status);
-      if ([401, 403].includes(response.status)) return json({ error: "Update by name is temporarily unavailable. Use Quick updates." }, 502);
-      if (response.status === 402 || response.status === 429) return json({ error: "Update by name reached its usage limit. Use Quick updates or try again later." }, 502);
-      return json({ error: "BijakAssets could not prepare this preview. Try again or use Quick updates." }, 502);
+      if ([401, 403].includes(response.status)) return json({ error: "Update by name is temporarily unavailable. Use Batch updates." }, 502);
+      if (response.status === 402 || response.status === 429) return json({ error: "Update by name reached its usage limit. Use Batch updates or try again later." }, 502);
+      return json({ error: "BijakAssets could not prepare this preview. Try again or use Batch updates." }, 502);
     }
     const completion = await response.json();
     const { className, semester, position } = JSON.parse(completion.choices[0].message.content);
