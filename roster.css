@@ -36,6 +36,14 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
 .roster-actions { display: flex; align-items: end; justify-content: space-between; gap: 10px; }
 .roster-actions > div { width: min(320px, 68%); }
 .roster-actions label { margin-bottom: 3px; }
+.bulk-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; }
+.bulk-toolbar .hint { margin: 0; }
+.bulk-select { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; cursor: pointer; }
+.bulk-select input, .roster-table .member-checkbox { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent-dark); cursor: pointer; vertical-align: middle; }
+.bulk-toolbar .bulk-delete { margin-inline-start: auto; color: #8f3425; }
+.bulk-toolbar .bulk-delete:disabled { color: var(--muted); opacity: .75; }
+.roster-table tr[data-selected] > td { background-color: #e6f3e9; }
+.roster-table td[data-field="action"] .remove-member { display: block; }
 .role-order { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .role-order summary { cursor: pointer; color: var(--accent-dark); font-weight: 650; }
 .role-order label { margin-top: 7px; }
@@ -110,6 +118,8 @@ button:disabled.btn-primary { background: #edf2ef; color: #465b56; border-color:
   .roster-table td[data-field="name"] .roster-rank { top: 31px; left: 10px; }
   .roster-table input, .roster-table textarea, .roster-actions input, #updates { font-size: 16px; }
   .roster-table .remove-member { margin-top: 0; min-height: 36px; }
+  .roster-table tbody td[data-field="action"] { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+  .roster-table .member-checkbox { box-sizing: content-box; padding: 10px; }
   .full-table .panel-heading { padding-inline: 12px; }
 }
 @media (max-width: 380px) {

@@ -15,7 +15,8 @@ let previewSource = null;
 let dirty = false;
 let importVersion = 0;
 let xlsxReady;
-let deleted = null;
+let deletionBySheet = new WeakMap();
+const selectedMembers = new Set();
 const data = () => selected?.members ?? [];
 const rowMembers = new WeakMap();
 
@@ -168,22 +169,22 @@ function renderRows(movements) {
     const actions = tr.insertCell();
     actions.setAttribute("role", "cell");
     actions.dataset.field = "action";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "member-checkbox";
+    checkbox.setAttribute("aria-label", `Select member, row ${index + 1}`);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedMembers.add(member);
+      else selectedMembers.delete(member);
+      renderSelection();
+    });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "text-button remove-member";
     remove.textContent = "Delete";
     remove.setAttribute("aria-label", "Delete member, row " + (index + 1));
-    remove.addEventListener("click", () => {
-      const sourceIndex = data().indexOf(member);
-      selected.members.splice(sourceIndex, 1);
-      deleted = { sheet: selected, member, sourceIndex };
-      el("undo-box").hidden = false;
-      dirty = true;
-      clearPreview();
-      renderRows();
-      el("undo-delete").focus();
-    });
-    actions.append(remove);
+    remove.addEventListener("click", () => removeMembers(new Set([member])));
+    actions.append(checkbox, remove);
   }
   if (previousTops) {
     for (const row of list.rows) {
@@ -197,10 +198,55 @@ function renderRows(movements) {
   el("empty-title").textContent = selected ? (query ? "No matching members" : "This worksheet has no members") : "Open a CCJP roster to get started";
   el("empty-hint").textContent = selected ? (query ? "Try a different name or No. Pendaftaran." : "Add a member to start this list.") : "Choose an Excel file or try the fictional example.";
   showDuplicateFlags();
+  renderSelection();
+}
+
+function renderSelection() {
+  const rows = [...el("roster-rows").rows];
+  let visibleCount = 0;
+  for (const row of rows) {
+    const checked = selectedMembers.has(rowMembers.get(row));
+    row.querySelector(".member-checkbox").checked = checked;
+    row.toggleAttribute("data-selected", checked);
+    if (checked) visibleCount++;
+  }
+  const selectAll = el("select-visible");
+  const count = selectedMembers.size;
+  const hiddenCount = count - visibleCount;
+  selectAll.disabled = !rows.length;
+  selectAll.checked = rows.length > 0 && visibleCount === rows.length;
+  selectAll.indeterminate = visibleCount > 0 && !selectAll.checked;
+  el("select-visible-label").textContent = clean(el("search").value) ? "Select all results" : "Select all members";
+  el("selection-count").textContent = `${count} selected${hiddenCount ? ` (${hiddenCount} outside search)` : ""}`;
+  el("clear-selection").hidden = !count;
+  el("delete-selected").disabled = !count;
+}
+
+function removeMembers(members) {
+  const removed = [];
+  selected.members = data().filter((member, index) => {
+    if (!members.has(member)) return true;
+    removed.push({ member, index });
+    selectedMembers.delete(member);
+    return false;
+  });
+  deletionBySheet.set(selected, removed);
+  renderUndo();
+  dirty = true;
+  clearPreview();
+  renderRows();
+  el("undo-delete").focus();
+}
+
+function renderUndo() {
+  const count = deletionBySheet.get(selected)?.length ?? 0;
+  el("undo-description").textContent = count === 1 ? "1 member removed from this draft." : `${count} members removed from this draft.`;
+  el("undo-box").hidden = !count;
 }
 
 function selectSheet(index) {
   selected = sheets[index];
+  selectedMembers.clear();
   el("search").value = "";
   el("updates").value = "";
   el("assist-target").value = "";
@@ -210,14 +256,14 @@ function selectSheet(index) {
   el("assist-target").removeAttribute("aria-invalid");
   el("order").value = selected.order.join("\n");
   clearPreview();
-  el("undo-box").hidden = deleted?.sheet !== selected;
+  renderUndo();
   renderRows();
 }
 
 function loadSheets(next, label) {
   for (const sheet of next) sheet.members = sortedMembers(sheet.members, sheet.order);
   sheets = next;
-  deleted = null;
+  deletionBySheet = new WeakMap();
   dirty = false;
   const picker = el("sheet");
   picker.replaceChildren(...sheets.map(({ name }, index) => new Option(name, String(index))));
@@ -300,6 +346,23 @@ el("sheet").addEventListener("change", () => {
   message("Worksheet selected. Edits to other worksheets stay available until this tab closes.");
 });
 el("search").addEventListener("input", () => renderRows());
+el("select-visible").addEventListener("change", ({ target }) => {
+  for (const row of el("roster-rows").rows) {
+    const member = rowMembers.get(row);
+    if (target.checked) selectedMembers.add(member);
+    else selectedMembers.delete(member);
+  }
+  renderSelection();
+});
+el("clear-selection").addEventListener("click", () => {
+  selectedMembers.clear();
+  renderSelection();
+  el(el("select-visible").disabled ? "search" : "select-visible").focus();
+});
+el("delete-selected").addEventListener("click", () => {
+  const count = selectedMembers.size;
+  if (count && window.confirm(`Delete ${count} selected ${count === 1 ? "member" : "members"} from this draft?`)) removeMembers(selectedMembers);
+});
 function setMatchStatus(status, text, error = false) {
   status.textContent = text;
   status.hidden = !text;
@@ -364,9 +427,9 @@ assist.addEventListener("toggle", async () => {
     const response = await fetch("/api/roster-assist", { signal: AbortSignal.timeout(5000) });
     if (!response.ok || !(await response.json()).available) throw new Error();
     assistForm.hidden = false;
-    assistStatus.textContent = "Describe a new class, semester or position in Malay or English.";
+    assistStatus.textContent = "Describe a class, semester or position change in Malay or English. ILMU AI drafts it for you to review.";
   } catch {
-    assistStatus.textContent = "Ask ILMU is unavailable. You can still preview updates manually.";
+    assistStatus.textContent = "ILMU AI is unavailable. You can still preview updates manually.";
   }
 });
 
@@ -411,7 +474,7 @@ assistForm.addEventListener("submit", async (event) => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
     if (selected !== sheet || clean(targetInput.value) !== target || clean(instructionInput.value) !== instruction) {
-      assistStatus.textContent = "The selected draft changed. Ask ILMU again to preview it.";
+      assistStatus.textContent = "The selected draft changed. Draft it again with ILMU AI.";
       return;
     }
     const fields = [["kelas", result.changes.className], ["sem", result.changes.semester], ["jawatan", result.changes.position]];
@@ -474,14 +537,15 @@ el("add").addEventListener("click", () => {
   el("roster-rows").querySelector('[data-key="name"]')?.focus();
 });
 el("undo-delete").addEventListener("click", () => {
-  if (deleted?.sheet !== selected) return;
-  selected.members.splice(Math.min(deleted.sourceIndex, data().length), 0, deleted.member);
+  const removed = deletionBySheet.get(selected);
+  if (!removed) return;
+  for (const { member, index } of removed) data().splice(index, 0, member);
   selected.members = sortedMembers(data(), selected.order);
-  deleted = null;
-  el("undo-box").hidden = true;
+  deletionBySheet.delete(selected);
+  renderUndo();
   clearPreview();
   renderRows();
-  message("Member restored to the draft.");
+  message(removed.length === 1 ? "1 member restored to the draft." : `${removed.length} members restored to the draft.`);
   el("search").focus();
 });
 

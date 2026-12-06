@@ -42,7 +42,7 @@ export function GET() {
 
 export async function POST(request) {
   const settings = config();
-  if (!settings) return json({ error: "Ask ILMU is unavailable. Use Quick updates to enter the change manually." }, 503);
+  if (!settings) return json({ error: "ILMU AI is unavailable. Use Quick updates to enter the change manually." }, 503);
   let payload;
   try {
     if (Number(request.headers.get("content-length")) > 3000) return json({ error: "Request too long." }, 413);
@@ -58,7 +58,7 @@ export async function POST(request) {
   }
   const wait = retryAfter(request);
   if (wait) {
-    return json({ error: `Ask ILMU is busy. Try again in ${wait} seconds or use Quick updates.` }, 429, { "Retry-After": String(wait) });
+    return json({ error: `ILMU AI is busy. Try again in ${wait} seconds or use Quick updates.` }, 429, { "Retry-After": String(wait) });
   }
 
   try {
