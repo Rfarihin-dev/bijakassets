@@ -2,7 +2,8 @@ export const keys = ["name", "id", "className", "semester", "position"];
 export const clean = (value) => String(value ?? "").trim();
 export const identity = (value) => clean(value).replace(/\s/g, "").toUpperCase();
 export const roleKey = (value) => clean(value).replace(/\s*([/&])\s*/g, "$1").replace(/\s+/g, " ").toLowerCase();
-const leadershipOrder = ["Pengerusi", "Timbalan Pengerusi", "Setiausaha", "Penolong Setiausaha", "Bendahari", "Penolong Bendahari"];
+const chairTitle = "Pengerusi / Senator";
+const leadershipOrder = [chairTitle, "Timbalan Pengerusi", "Setiausaha", "Penolong Setiausaha", "Bendahari", "Penolong Bendahari"];
 const committeeOrder = ["EXCO", "AJK", "Ahli"];
 const acronyms = new Set(["ajk", "ccjp", "exco", "ict", "it", "jk", "jpk", "mpp", "pr", "tmk", "vip"]);
 const romanDigits = [[90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
@@ -20,11 +21,13 @@ function toRoman(number) {
 const romanNumbers = new Map(Array.from({ length: 99 }, (_, index) => [toRoman(index + 1).toLowerCase(), index + 1]));
 
 export function normalizePosition(value) {
-  return roleKey(value).split(/([/&])/).map((part) => part === "/" || part === "&" ? ` ${part} ` : formatPositionTitle(part)).join("");
+  const key = roleKey(value).replace(/\b(?:penegrusi|oengerusi)\b/g, "pengerusi");
+  if (/^(?:pengerusi(?:[/&]senator)?|senator(?:[/&]pengerusi)?)$/.test(key)) return chairTitle;
+  return key.split(/([/&])/).map((part) => part === "/" || part === "&" ? ` ${part} ` : formatPositionTitle(part)).join("");
 }
 
 function formatPositionTitle(key) {
-  key = key.replace(/\bpenegrusi\b/g, "pengerusi").replace(/\b(?:timblaan|timabalan)\b/g, "timbalan")
+  key = key.replace(/\b(?:timblaan|timabalan)\b/g, "timbalan")
     .replace(/\bsetiusaha\b/g, "setiausaha").replace(/\bbendahri\b/g, "bendahari");
   const numbered = key.match(roleNumber);
   const base = numbered ? numbered[1] : key;
