@@ -5,6 +5,7 @@ export const roleKey = (value) => clean(value).replace(/\s*([/&])\s*/g, "$1").re
 const chairTitle = "Pengerusi / Senator";
 const leadershipOrder = [chairTitle, "Timbalan Pengerusi", "Setiausaha", "Penolong Setiausaha", "Bendahari", "Penolong Bendahari"];
 const committeeOrder = ["EXCO", "AJK", "Ahli"];
+const roleWords = ["pengerusi", "senator", "timbalan", "setiausaha", "penolong", "bendahari"];
 const acronyms = new Set(["ajk", "ccjp", "exco", "ict", "it", "jk", "jpk", "mpp", "pr", "tmk", "vip"]);
 const romanDigits = [[90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
 const roleNumber = /^(.*\S)[\s-]+([1-9][0-9]?|(?=[xlcvi]+$)(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))$/i;
@@ -20,15 +21,30 @@ function toRoman(number) {
 }
 const romanNumbers = new Map(Array.from({ length: 99 }, (_, index) => [toRoman(index + 1).toLowerCase(), index + 1]));
 
+function isOneEditAway(word, candidate) {
+  if (Math.abs(word.length - candidate.length) > 1) return false;
+  if (word.length > candidate.length) return isOneEditAway(candidate, word);
+  let index = 0;
+  while (index < word.length && word[index] === candidate[index]) index++;
+  if (word.length < candidate.length) return word.slice(index) === candidate.slice(index + 1);
+  return word.slice(index + 1) === candidate.slice(index + 1)
+    || (word[index] === candidate[index + 1] && word[index + 1] === candidate[index]
+      && word.slice(index + 2) === candidate.slice(index + 2));
+}
+
+function correctRoleWord(word) {
+  if (roleWords.includes(word)) return word;
+  const matches = roleWords.filter((candidate) => isOneEditAway(word, candidate));
+  return matches.length === 1 ? matches[0] : word;
+}
+
 export function normalizePosition(value) {
-  const key = roleKey(value).replace(/\b(?:penegrusi|oengerusi)\b/g, "pengerusi");
+  const key = roleKey(value).replace(/[\p{L}\p{M}]+/gu, correctRoleWord);
   if (/^(?:pengerusi(?:[/&]senator)?|senator(?:[/&]pengerusi)?)$/.test(key)) return chairTitle;
   return key.split(/([/&])/).map((part) => part === "/" || part === "&" ? ` ${part} ` : formatPositionTitle(part)).join("");
 }
 
 function formatPositionTitle(key) {
-  key = key.replace(/\b(?:timblaan|timabalan)\b/g, "timbalan")
-    .replace(/\bsetiusaha\b/g, "setiausaha").replace(/\bbendahri\b/g, "bendahari");
   const numbered = key.match(roleNumber);
   const base = numbered ? numbered[1] : key;
   const title = base.replace(/\p{L}[\p{L}\p{M}]*/gu, (word) => acronyms.has(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1));

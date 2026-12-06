@@ -13,12 +13,27 @@ let selected = null;
 let proposals = [];
 let previewSource = null;
 let assistPending = false;
-let dirty = false;
+const dirtySheets = new Map();
 let importVersion = 0;
 let xlsxReady;
 let deletionBySheet = new WeakMap();
 const selectedMembers = new Set();
 const data = () => selected?.members ?? [];
+
+function confirmLeaving(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+function syncLeaveWarning() {
+  if (dirtySheets.size) window.addEventListener("beforeunload", confirmLeaving);
+  else window.removeEventListener("beforeunload", confirmLeaving);
+}
+
+function markDirty() {
+  dirtySheets.set(selected, Symbol());
+  syncLeaveWarning();
+}
 const rowMembers = new WeakMap();
 
 function getXLSX() {
@@ -130,7 +145,7 @@ function renderRows(movements) {
             tr.querySelector('[data-key="semester"]').value = guess;
           }
         }
-        dirty = true;
+        markDirty();
         clearPreview();
         if (key === "id") showDuplicateFlags();
       });
@@ -235,7 +250,7 @@ function removeMembers(members) {
   });
   deletionBySheet.set(selected, removed);
   renderUndo();
-  dirty = true;
+  markDirty();
   clearPreview();
   renderRows();
   el("undo-delete").focus();
@@ -268,7 +283,8 @@ function loadSheets(next, label) {
   for (const sheet of next) sheet.members = sortedMembers(sheet.members, sheet.order);
   sheets = next;
   deletionBySheet = new WeakMap();
-  dirty = false;
+  dirtySheets.clear();
+  syncLeaveWarning();
   const picker = el("sheet");
   picker.replaceChildren(...sheets.map(({ name }, index) => new Option(name, String(index))));
   el("sheet-control").hidden = sheets.length < 2;
@@ -277,7 +293,7 @@ function loadSheets(next, label) {
 }
 
 function canReplace() {
-  return !dirty || window.confirm("Open a new roster? Export your changes first if you want to keep them.");
+  return !dirtySheets.size || window.confirm("Open a new roster? Export your changes first if you want to keep them.");
 }
 
 function connectFilePicker(zone, button, input, onFile, onMultiple) {
@@ -513,7 +529,7 @@ function applyUpdates(entries, source) {
     assistStatus.textContent = "Change applied to the roster.";
   }
   clearPreview();
-  dirty = true;
+  markDirty();
   reorderRows(sortedMembers(data(), selected.order), changedPositions);
   message(count + (count === 1 ? " member updated." : " members updated.") + " Rows have been sorted by position."
     + (remaining.length ? " Unmatched updates are still in the input." : ""));
@@ -522,7 +538,7 @@ el("sort").addEventListener("click", () => {
   const customOrder = [...new Map(el("order").value.split(/\r?\n/).map(clean).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
   selected.order = customOrder.length ? customOrder : positionOrder(data());
   el("order").value = selected.order.join("\n");
-  dirty = true;
+  markDirty();
   reorderRows(sortedMembers(data(), selected.order));
   message("Roster sorted by position.");
 });
@@ -530,7 +546,7 @@ el("add").addEventListener("click", () => {
   selected.members.unshift(Object.fromEntries(keys.map((key) => [key, ""])));
   el("search").value = "";
   clearPreview();
-  dirty = true;
+  markDirty();
   renderRows();
   el("roster-rows").querySelector('[data-key="name"]')?.focus();
 });
@@ -540,6 +556,7 @@ el("undo-delete").addEventListener("click", () => {
   for (const { member, index } of removed) data().splice(index, 0, member);
   selected.members = sortedMembers(data(), selected.order);
   deletionBySheet.delete(selected);
+  markDirty();
   renderUndo();
   clearPreview();
   renderRows();
@@ -667,7 +684,7 @@ el("create-photo-roster").addEventListener("click", () => {
       if (!canReplace()) return;
       ++importVersion;
       loadSheets([{ name: "Scanned roster", members, order: positionOrder(members) }], "Draft from photo · " + members.length + " rows");
-      dirty = true;
+      markDirty();
       message("Photo draft created. Compare names, numbers and positions with the original before exporting.");
       scanReview.close();
     });
@@ -677,10 +694,14 @@ el("download").addEventListener("click", async () => {
     message("Fill in each member’s name and No. Pendaftaran before exporting.", true);
     return;
   }
-  const members = sortedMembers(data(), selected.order);
+  const sheet = selected;
+  const revision = dirtySheets.get(sheet);
+  const members = sortedMembers(data(), sheet.order).map((member) => ({ ...member }));
   try {
     const XLSX = await getXLSX();
     XLSX.writeFile(makeExport(XLSX, members), "ccjp-roster-updated.xlsx", { compression: true });
+    if (dirtySheets.get(sheet) === revision) dirtySheets.delete(sheet);
+    syncLeaveWarning();
     message(members.length + " members exported. Compare the new workbook against your source.");
   } catch (error) {
     message(error.message || "Could not export the workbook.", true);
