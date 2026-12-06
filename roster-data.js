@@ -84,6 +84,20 @@ export function positionMatchError(value, knownPositions = []) {
     : "";
 }
 
+export function resolveExistingPosition(value, knownPositions) {
+  const titles = [...new Map(knownPositions.filter(Boolean).map((title) =>
+    [positionRankKey(title), normalizePosition(title)])).values()];
+  const direct = titles.find((title) => positionRankKey(title) === positionRankKey(value));
+  if (direct) return { position: direct };
+  const error = positionMatchError(value, titles);
+  if (error) return { error };
+  const normalized = normalizePosition(value, titles);
+  const match = titles.find((title) => positionRankKey(title) === positionRankKey(normalized));
+  return match ? { position: match } : {
+    error: "No existing position matches. Choose a title from the Position options.",
+  };
+}
+
 export function normalizePosition(value, knownPositions = []) {
   const original = roleKey(value).replace(/^timb\.?\s+/, "timbalan ");
   if (!original) return "";
@@ -290,8 +304,11 @@ export function readUpdate(line, knownPositions) {
     else position.push(part);
   }
   update.position ||= position.join(", ");
-  update.error = positionMatchError(update.position, knownPositions);
-  update.position = normalizePosition(update.position, knownPositions);
+  if (update.position && knownPositions) {
+    const resolved = resolveExistingPosition(update.position, knownPositions);
+    update.error = resolved.error;
+    update.position = resolved.position || "";
+  } else update.position = normalizePosition(update.position);
   return update;
 }
 

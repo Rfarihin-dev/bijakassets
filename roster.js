@@ -1,6 +1,6 @@
 import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, createMemberMatcher, readUpdate, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
-import { memberGender, isCommitteeGroup, isBureauLead, positionMatchError } from "./roster-data.js";
+import { memberGender, isCommitteeGroup, isBureauLead, resolveExistingPosition } from "./roster-data.js";
 import { readExportTemplate, writeRosterExport } from "./roster-template.js";
 
 const el = (id) => document.getElementById(id);
@@ -244,7 +244,7 @@ function renderRows(movements) {
       }
       if (key === "semester") input.inputMode = "numeric";
       input.addEventListener("input", () => {
-        member[key] = clean(input.value);
+        if (key !== "position") member[key] = clean(input.value);
         if (key === "className") {
           const guess = suggestedSemester(member.className);
           if (guess && !member.semester) {
@@ -259,7 +259,7 @@ function renderRows(movements) {
       let previousPosition = member.position;
       if (key === "position") input.addEventListener("change", () => {
         const knownPositions = [...selected.order, previousPosition, ...data().filter((record) => record !== member).map(({ position }) => position)];
-        const error = positionMatchError(input.value, knownPositions);
+        const { position, error } = resolveExistingPosition(input.value, knownPositions);
         if (error) {
           member.position = previousPosition;
           input.value = previousPosition;
@@ -267,7 +267,7 @@ function renderRows(movements) {
           message(error, true);
           return;
         }
-        member.position = normalizePosition(input.value, knownPositions);
+        member.position = position;
         previousPosition = member.position;
         input.value = member.position;
         updatePositionOptions();
@@ -626,6 +626,21 @@ assistForm.addEventListener("submit", async (event) => {
   }
   const sheet = selected;
   clearPreview();
+  const knownPositions = [...selected.order, ...data().map(({ position }) => position)];
+  const roleText = instruction.replace(/^(?:(?:please|tolong|sila|aku nak|nak)\s+)?(?:(?:change|set|update)\b(?:\s+(?:the\s+)?(?:position|role))?\s*(?:to\b|as\b)?|(?:tukar|ubah)\b(?:\s+jawatan)?\s*(?:kepada\b|ke\b)?|jadikan\b|jawatan\b)\s*[:=]?\s*/i, "")
+    .replace(/\s+(?:sahaja|saja|je|only)\s*$/i, "").trim();
+  const role = resolveExistingPosition(roleText, knownPositions);
+  const mentionsOtherFields = /\b(?:kelas|class|sem|semester)\b|\b[A-Z]{2,6}[1-9][A-Z]\b/i.test(instruction);
+  if (!mentionsOtherFields) {
+    if (role.error) {
+      assistStatus.textContent = role.error;
+      return;
+    }
+    const [proposal] = proposeUpdates(target + " | jawatan=" + role.position, data(), selected.order);
+    showProposals([proposal], "ilmu");
+    assistStatus.textContent = proposal.changes.length ? "Review the matched position below before applying." : "The member already has this position.";
+    return;
+  }
   assistPending = true;
   renderStats();
   assistStatus.textContent = "Preparing your preview…";
@@ -691,7 +706,11 @@ function applyUpdates(entries, source) {
 }
 el("sort").addEventListener("click", () => {
   const known = [...selected.order, ...data().map(({ position }) => position)];
-  const customOrder = [...new Map(el("order").value.split(/\r?\n/).map((label) => normalizePosition(label, known)).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
+  const requested = el("order").value.split(/\r?\n/).map(clean).filter(Boolean)
+    .map((label) => resolveExistingPosition(label, known));
+  const invalid = requested.find(({ error }) => error);
+  if (invalid) { message(invalid.error, true); return; }
+  const customOrder = [...new Map(requested.map(({ position }) => [positionRankKey(position), position])).values()];
   selected.order = customOrder.length ? customOrder : positionOrder(data());
   el("order").value = selected.order.join("\n");
   markDirty();
