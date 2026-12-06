@@ -81,8 +81,15 @@ function renderRows() {
   list.replaceChildren();
   for (const [index, member] of members.entries()) {
     const tr = list.insertRow();
+    tr.setAttribute("role", "row");
     for (const key of keys) {
       const td = tr.insertCell();
+      td.setAttribute("role", "cell");
+      td.dataset.field = key;
+      const fieldLabel = document.createElement("span");
+      fieldLabel.className = "mobile-field-label";
+      fieldLabel.setAttribute("aria-hidden", "true");
+      fieldLabel.textContent = labels[key];
       const input = document.createElement(key === "name" || key === "position" ? "textarea" : "input");
       if (input.tagName === "TEXTAREA") input.rows = 2;
       input.value = member[key];
@@ -104,7 +111,7 @@ function renderRows() {
         clearPreview();
         if (key === "id") showDuplicateFlags();
       });
-      td.append(input);
+      td.append(fieldLabel, input);
       if (key === "id") {
         const hint = document.createElement("small");
         hint.id = "duplicate-" + index;
@@ -114,6 +121,8 @@ function renderRows() {
       }
     }
     const actions = tr.insertCell();
+    actions.setAttribute("role", "cell");
+    actions.dataset.field = "action";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "text-button remove-member";
@@ -264,19 +273,16 @@ el("undo-delete").addEventListener("click", () => {
 
 const fullTable = el("full-table");
 el("table-view").addEventListener("click", () => {
-  if (fullTable.open) {
-    fullTable.close();
-  } else {
-    fullTable.append(el("roster-ledger"));
-    fullTable.showModal();
-    el("table-view").textContent = "Exit full table";
-    el("table-view").setAttribute("aria-expanded", "true");
-    el("table-view").focus();
-  }
+  el("full-table-content").append(el("quick-updates"), el("roster-ledger"));
+  fullTable.showModal();
+  fullTable.scrollTop = 0;
+  el("table-view").setAttribute("aria-expanded", "true");
+  el("exit-table").focus();
 });
+el("exit-table").addEventListener("click", () => fullTable.close());
 fullTable.addEventListener("close", () => {
+  el("updates-home").append(el("quick-updates"));
   el("ledger-home").append(el("roster-ledger"));
-  el("table-view").textContent = "Full table";
   el("table-view").setAttribute("aria-expanded", "false");
   el("table-view").focus();
 });

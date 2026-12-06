@@ -13,7 +13,6 @@
 <body>
   <header class="masthead"><div class="masthead-inner">
     <div class="brand"><img class="roster-brand-mark" src="brand.svg" alt="" width="35" height="35">Bijak<span>Assets</span></div>
-    <a class="masthead-label" href="inventory.html">Equipment inventory</a>
   </div></header>
   <main class="page roster-page">
     <header class="page-header">
@@ -31,7 +30,7 @@
             <p class="hint" id="file-state">Files and student details stay in this browser.</p>
           </div>
         </section>
-        <section class="panel" aria-labelledby="updates-heading">
+        <div id="updates-home"><section id="quick-updates" class="panel" aria-labelledby="updates-heading">
           <header class="panel-heading"><h2 id="updates-heading">Quick updates</h2></header>
           <div class="source-body">
             <label for="updates">Paste one update per line</label>
@@ -40,7 +39,7 @@
             <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
             <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
           </div>
-        </section>
+        </section></div>
         <section class="panel" aria-labelledby="scan-heading">
           <header class="panel-heading"><h2 id="scan-heading">Scan paper list</h2></header>
           <div class="source-body photo-body">
@@ -74,9 +73,9 @@
           </details>
         </div>
         <div class="roster-table" role="region" aria-label="Editable roster" tabindex="0">
-          <table>
-            <thead><tr><th scope="col">Name</th><th scope="col">Registration no.</th><th scope="col">Class</th><th scope="col">Semester</th><th scope="col">Position / committee</th><th scope="col">Action</th></tr></thead>
-            <tbody id="roster-rows"></tbody>
+          <table role="table">
+            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Registration no.</th><th role="columnheader" scope="col">Class</th><th role="columnheader" scope="col">Semester</th><th role="columnheader" scope="col">Position / committee</th><th role="columnheader" scope="col">Action</th></tr></thead>
+            <tbody id="roster-rows" role="rowgroup"></tbody>
           </table>
         </div>
         <div class="empty-ledger" id="roster-empty">
@@ -88,6 +87,12 @@
       </section></div>
     </div>
   </main>
-  <dialog id="full-table" class="full-table" aria-label="Full roster table"></dialog>
+  <dialog id="full-table" class="full-table" aria-labelledby="full-table-title">
+    <header class="full-table-toolbar">
+      <h2 id="full-table-title">Full roster table</h2>
+      <button id="exit-table" type="button" class="btn-secondary">Exit full table</button>
+    </header>
+    <div id="full-table-content"></div>
+  </dialog>
 </body>
 </html>
