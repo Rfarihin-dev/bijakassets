@@ -1,4 +1,4 @@
-import { clean, findHeader, isCommitteeGroup, positionRankKey, memberGender } from "./roster-data.js";
+import { clean, findHeader, isCommitteeGroup, isBureauLead, positionRankKey, memberGender } from "./roster-data.js";
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -167,7 +167,7 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
     for (let index = i; index < next; index++) {
       const member = members[index];
       const saved = template?.rows[member.sourceRow];
-      const leader = group && index === i;
+      const leader = group && isBureauLead(member);
       const role = positionRankKey(member.position);
       const sameRole = saved && (template.rowRoles?.[member.sourceRow] ?? role) === role;
       const normal = groupStyle?.normal ?? template.normalExample;
@@ -181,7 +181,8 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
           const isRed = template.redStyles.includes(styles[column]);
           const keepsOriginalLeadFill = member.originalLead === role && template.leaderStyles?.includes(styles[column]);
           if (leader && !isRed && !keepsOriginalLeadFill) styles[column] = withFill(styles[column], redFillIndex);
-          if (!leader && isRed) styles[column] = withFill(styles[column], fillOf(normal?.cells[column]));
+          const wasOriginalLead = template.leaderStyles?.includes(styles[column]) && member.originalLead === role;
+          if (!leader && (isRed || wasOriginalLead)) styles[column] = withFill(styles[column], fillOf(normal?.cells[column]));
         }
       }
       const roleLabel = template.roleLabels?.[role] ?? clean(member.position).replace(/^ketua\s+/i, "");

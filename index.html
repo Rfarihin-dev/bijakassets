@@ -95,6 +95,11 @@
             <button id="clear-selection" class="text-button" type="button" hidden>Clear selection</button>
             <button id="delete-selected" class="btn-secondary bulk-delete" type="button" disabled>Delete selected</button>
           </div>
+          <section id="bureau-leaders" class="bureau-leaders" aria-labelledby="bureau-leaders-title" hidden>
+            <h3 id="bureau-leaders-title">Bureau leaders</h3>
+            <p class="hint">Choose a leader for each committee. The selected member moves to the top of that group and is highlighted in Excel.</p>
+            <div id="bureau-leader-options"></div>
+          </section>
           <details class="role-order"><summary>Position order</summary>
             <label for="order">One position per line, highest priority first</label><textarea id="order" rows="6"></textarea>
             <button id="sort" type="button" class="btn-secondary">Apply position order</button>

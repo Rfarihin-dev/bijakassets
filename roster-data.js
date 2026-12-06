@@ -212,7 +212,8 @@ export function isCommitteeGroup(position) {
 }
 
 export function isBureauLead(member) {
-  return /^ketua biro\b/.test(roleKey(member.position)) || member.originalLead === positionRankKey(member.position);
+  if (member.leaderFor !== undefined) return member.leaderFor === positionRankKey(member.position);
+  return member.originalLead === positionRankKey(member.position);
 }
 
 export function idCounts(members) {

@@ -1,6 +1,6 @@
 import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, createMemberMatcher, readUpdate, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
-import { memberGender } from "./roster-data.js";
+import { memberGender, isCommitteeGroup, isBureauLead } from "./roster-data.js";
 import { readExportTemplate, writeRosterExport } from "./roster-template.js";
 
 const el = (id) => document.getElementById(id);
@@ -176,6 +176,41 @@ function updatePositionOptions() {
   }));
 }
 
+function renderBureauLeaders() {
+  const groups = new Map();
+  data().forEach((member, index) => {
+    if (!isCommitteeGroup(member.position)) return;
+    const key = positionRankKey(member.position);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ member, index });
+  });
+  el("bureau-leaders").hidden = groups.size === 0;
+  el("bureau-leader-options").replaceChildren(...[...groups].map(([key, entries], index) => {
+    const field = document.createElement("div");
+    const label = document.createElement("label");
+    const picker = document.createElement("select");
+    picker.id = "bureau-leader-" + index;
+    picker.dataset.committee = key;
+    label.htmlFor = picker.id;
+    label.textContent = entries[0].member.position.replace(/^ketua\s+/i, "");
+    picker.append(new Option("No leader selected", ""));
+    for (const { member, index } of entries) {
+      picker.append(new Option(member.name + " · " + member.id, String(index)));
+    }
+    const leader = entries.find(({ member }) => isBureauLead(member));
+    picker.value = leader ? String(leader.index) : "";
+    picker.addEventListener("change", () => {
+      const chosen = picker.value === "" ? null : data()[Number(picker.value)];
+      for (const { member } of entries) member.leaderFor = member === chosen ? key : null;
+      markDirty();
+      reorderRows(sortedMembers(data(), selected.order), new Set(chosen ? [chosen] : []));
+      message(chosen ? "Bureau leader updated. Excel will highlight your selection." : "Bureau leader cleared.");
+    });
+    field.append(label, picker);
+    return field;
+  }));
+}
+
 function renderRows(movements) {
   updatePositionOptions();
   const query = clean(el("search").value).toLowerCase();
@@ -228,6 +263,7 @@ function renderRows(movements) {
         previousPosition = member.position;
         input.value = member.position;
         updatePositionOptions();
+        renderBureauLeaders();
         markDirty();
         const sorted = sortedMembers(data(), selected.order);
         if (sorted.every((record, index) => record === data()[index])) return;
@@ -314,6 +350,7 @@ function renderRows(movements) {
   el("empty-hint").textContent = selected ? (query ? "Try a different name or No. Pendaftaran." : "Add a member to start this list.") : "Choose an Excel file or try the fictional example.";
   showDuplicateFlags();
   renderSelection();
+  renderBureauLeaders();
 }
 
 function renderSelection() {
