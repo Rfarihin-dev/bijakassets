@@ -1,5 +1,6 @@
 import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, createMemberMatcher, readUpdate, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
+import { memberGender } from "./roster-data.js";
 import { readExportTemplate, writeRosterExport } from "./roster-template.js";
 
 const el = (id) => document.getElementById(id);
@@ -218,10 +219,11 @@ function renderRows(movements) {
         const gender = document.createElement("select");
         gender.className = "member-gender";
         gender.setAttribute("aria-label", `Jantina, row ${index + 1}`);
-        gender.append(new Option("Jantina: Unconfirmed", ""), new Option("Lelaki", "L"), new Option("Perempuan", "P"));
-        gender.value = member.gender || "";
+        gender.append(new Option("Set jantina", ""), new Option("Lelaki", "L"), new Option("Perempuan", "P"));
+        gender.value = memberGender(member);
+        input.addEventListener("input", () => { gender.value = memberGender(member); });
         gender.addEventListener("change", () => {
-          member.gender = gender.value;
+          member.gender = gender.value || "?";
           markDirty();
         });
         td.append(gender);

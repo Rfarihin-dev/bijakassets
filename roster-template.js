@@ -1,4 +1,4 @@
-import { clean, isBureau, isBureauLead, positionRankKey } from "./roster-data.js";
+import { clean, isBureau, positionRankKey, memberGender } from "./roster-data.js";
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -106,13 +106,13 @@ export function writeRosterExport(XLSX, members, template, sheetName, book) {
         const preferred = leader ? template.leadExample : template.normalExample;
         for (const column of "ABCD") styles[column] = preferred?.cells[column] ?? styles[column];
       }
-      const values = [index + 1, member.name, member.id, member.className, index === i && group ? clean(member.position).replace(/^ketua\s+/i, "") : group ? "" : member.position, member.semester, member.gender];
+      const values = [index + 1, member.name, member.id, member.className, index === i && group ? clean(member.position).replace(/^ketua\s+/i, "") : group ? "" : member.position, member.semester, member.gender || memberGender(member)];
       rows.push(rowXml(first + index, saved?.height ?? "", values.map((value, j) => cell("ABCDEFG"[j], first + index, value, styles["ABCDE"[j]]))));
     }
     i = next;
   }
-  const counts = members.reduce((all, { gender }) => {
-    all[gender === "L" || gender === "P" ? gender : "unknown"]++;
+  const counts = members.reduce((all, member) => {
+    all[memberGender(member) || "unknown"]++;
     return all;
   }, { L: 0, P: 0, unknown: 0 });
   const totals = first + members.length + 1;

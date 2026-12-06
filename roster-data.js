@@ -149,9 +149,18 @@ export function readRoster(XLSX, sheet) {
 
 export function readGender(value) {
   const label = clean(value).toLowerCase();
+  if (label === "?") return "?";
   if (/^(l|m|lelaki|male)$/.test(label)) return "L";
   if (/^(p|f|perempuan|female|wanita)$/.test(label)) return "P";
   return "";
+}
+
+export function memberGender({ name, gender }) {
+  if (gender) return gender === "?" ? "" : gender;
+  const text = clean(name).normalize("NFKC").toLowerCase();
+  const male = /\p{L}\s+(?:bin|a\s*[/.-]\s*l|al)\s+\p{L}/u.test(text);
+  const female = /\p{L}\s+(?:binti|a\s*[/.-]\s*p|ap)\s+\p{L}/u.test(text);
+  return male === female ? "" : male ? "L" : "P";
 }
 
 export function positionOrder(members) {
