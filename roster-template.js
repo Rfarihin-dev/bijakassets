@@ -203,8 +203,14 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
     `<${tag} ${Object.entries({ ...defaults, ...template.print?.[tag] }).map(([name, value]) => `${name}="${escape(value)}"`).join(" ")}/>`).join("");
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:G${totals + 3}"/><sheetViews><sheetView view="pageBreakPreview" topLeftCell="A1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${columns.map(({ min, max, width }) => `<col min="${min}" max="${max}" width="${width}" customWidth="1"/>`).join("")}<col min="6" max="7" width="12" customWidth="1"${hidden}/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}${printXml}</worksheet>`;
   const replacePart = (part, value) => {
-    XLSX.CFB.utils.cfb_del(zip, part);
-    XLSX.CFB.utils.cfb_add(zip, part, encoder.encode(value));
+    const bytes = encoder.encode(value);
+    const entry = XLSX.CFB.find(zip, "/" + part);
+    if (entry) {
+      entry.content = bytes;
+      entry.size = bytes.length;
+    } else {
+      XLSX.CFB.utils.cfb_add(zip, part, bytes);
+    }
   };
   replacePart(sheetPath, sheet);
   formats.setAttribute("count", formats.children.length);
