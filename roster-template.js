@@ -112,7 +112,8 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
     template = await blankTemplate;
   }
   const first = template.first;
-  const printEnd = first + members.length - 1;
+  const totals = first + members.length + 1;
+  const printEnd = totals + 3;
   book.Workbook ??= {};
   book.Workbook.Names = [{ Name: "_xlnm.Print_Area", Sheet: 0, Ref: `CCJP!$A$1:$E$${printEnd}` }];
   const generated = XLSX.write(book, { bookType: "xlsx", type: "array" });
@@ -121,15 +122,20 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
   const fills = styleDoc.getElementsByTagName("fills")[0];
   const formats = styleDoc.getElementsByTagName("cellXfs")[0];
   const styleNamespace = styleDoc.documentElement.namespaceURI;
-  const redFill = styleDoc.createElementNS(styleNamespace, "fill");
-  const pattern = styleDoc.createElementNS(styleNamespace, "patternFill");
-  const color = styleDoc.createElementNS(styleNamespace, "fgColor");
-  pattern.setAttribute("patternType", "solid");
-  color.setAttribute("rgb", "FFFFC6C6");
-  pattern.append(color);
-  redFill.append(pattern);
-  const redFillIndex = String(fills.children.length);
-  fills.append(redFill);
+  const addFill = (rgb) => {
+    const fill = styleDoc.createElementNS(styleNamespace, "fill");
+    const pattern = styleDoc.createElementNS(styleNamespace, "patternFill");
+    const color = styleDoc.createElementNS(styleNamespace, "fgColor");
+    pattern.setAttribute("patternType", "solid");
+    color.setAttribute("rgb", rgb);
+    pattern.append(color);
+    fill.append(pattern);
+    const index = String(fills.children.length);
+    fills.append(fill);
+    return index;
+  };
+  const redFillIndex = addFill("FFFFC6C6");
+  const summaryFills = ["FFDCEEFF", "FFFCE4EC", "FFFFF2CC", "FFFFFFFF"].map(addFill);
   fills.setAttribute("count", fills.children.length);
   const recoloredStyles = new Map();
   const withFill = (index, fillId) => {
@@ -188,9 +194,13 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
     all[memberGender(member) || "unknown"]++;
     return all;
   }, { L: 0, P: 0, unknown: 0 });
-  const totals = first + members.length + 1;
   for (const [index, [label, count]] of [["Lelaki", counts.L], ["Perempuan", counts.P], ["Belum disahkan", counts.unknown], ["Jumlah", members.length]].entries()) {
-    rows.push(rowXml(totals + index, "", [cell("B", totals + index, label), cell("C", totals + index, count)]));
+    const labelStyle = withFill(template.normalExample?.cells.B, summaryFills[index]);
+    const countStyle = withFill(template.normalExample?.cells.C, summaryFills[index]);
+    rows.push(rowXml(totals + index, "20", [
+      cell("B", totals + index, label, labelStyle),
+      cell("C", totals + index, count, countStyle),
+    ]));
   }
   const columns = template.columns;
   const hidden = ' hidden="1"';
@@ -201,7 +211,7 @@ export async function writeRosterExport(XLSX, members, template, sheetName, book
   };
   const printXml = Object.entries(print).map(([tag, defaults]) =>
     `<${tag} ${Object.entries({ ...defaults, ...template.print?.[tag] }).map(([name, value]) => `${name}="${escape(value)}"`).join(" ")}/>`).join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:G${totals + 3}"/><sheetViews><sheetView view="pageBreakPreview" topLeftCell="A1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${columns.map(({ min, max, width }) => `<col min="${min}" max="${max}" width="${width}" customWidth="1"/>`).join("")}<col min="6" max="7" width="12" customWidth="1"${hidden}/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}${printXml}</worksheet>`;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:G${totals + 3}"/><sheetViews><sheetView view="normal" showGridLines="0" topLeftCell="A1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${columns.map(({ min, max, width }) => `<col min="${min}" max="${max}" width="${width}" customWidth="1"/>`).join("")}<col min="6" max="7" width="12" customWidth="1"${hidden}/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}${printXml}</worksheet>`;
   const replacePart = (part, value) => {
     const bytes = encoder.encode(value);
     const entry = XLSX.CFB.find(zip, "/" + part);
