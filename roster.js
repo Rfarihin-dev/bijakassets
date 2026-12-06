@@ -30,13 +30,13 @@ function confirmLeaving(event) {
   event.returnValue = true;
 }
 
-function hasDraft() {
-  return dirtySheets.size > 0 || ["updates", "assist-target", "assist-message", "scan-text"].some((id) => el(id).dataset.edited);
+function hasOpenRoster() {
+  return Boolean(selected) || el("scan-text").dataset.edited === "true";
 }
 
 function saveDraft() {
   try {
-    if (hasDraft()) {
+    if (hasOpenRoster()) {
       const draft = {
         sheets, label: draftLabel, index: sheets.indexOf(selected),
         dirty: sheets.map((sheet) => dirtySheets.has(sheet)),
@@ -54,7 +54,7 @@ function saveDraft() {
 }
 
 function syncLeaveWarning() {
-  if (hasDraft()) {
+  if (hasOpenRoster()) {
     window.addEventListener("beforeunload", confirmLeaving);
     if (!history.state?.rosterGuard) history.pushState({ ...history.state, rosterGuard: true }, "");
     historyGuardActive = true;
@@ -69,7 +69,7 @@ window.addEventListener("popstate", (event) => {
     return;
   }
   if (!historyGuardActive) return;
-  if (hasDraft() && !window.confirm("Leave this roster? Unexported changes could be lost.")) {
+  if (hasOpenRoster() && !window.confirm("Leave this roster? Export Excel before leaving if you want to keep a copy.")) {
     history.pushState({ ...history.state, rosterGuard: true }, "");
     return;
   }
@@ -447,6 +447,7 @@ el("demo").addEventListener("click", () => {
   el("assist-target").value = "Member C";
   el("assist-message").value = "Jadikan Timbalan Pengerusi 2";
   matchAssistTarget();
+  syncLeaveWarning();
   message("Fictional data loaded. Select Preview change to try the sample.");
 });
 
@@ -828,7 +829,7 @@ try {
     if (el("updates").dataset.edited) el("updates").closest("details").open = true;
     if (el("scan-text").dataset.edited) el("reopen-scan").hidden = false;
     matchAssistTarget();
-    message("Your unexported draft was restored in this tab.");
+    message("Your roster was restored in this tab.");
     syncLeaveWarning();
   }
 } catch {

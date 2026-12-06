@@ -12,7 +12,7 @@ BijakAssets helps a CCJP roster keeper open an existing Excel list, review class
 4. The roster reorders after a change. Pengerusi / Senator comes first, followed by Timbalan Pengerusi. Use **Position order** to arrange the other roles.
 5. **Export Excel** creates a new workbook for the selected roster. CCJP imports carry their title, table styles and column widths into the export. Matching bureaus share a merged J/KUASA cell, and the first member of each bureau is marked red. The export counts Jantina values from the roster or its explicit name markers (bin, binti, A/L, A/P, AL and AP). Use the selector to correct a result or set a missing value. The CCJP layout keeps the Semester and Jantina data in hidden columns.
 
-Roster data stays in the browser session. The app warns before leaving an unexported draft and can restore it after refresh in the same tab. The app suggests semester when importing class codes such as ABC4A. Quick class changes preserve the existing semester unless a semester is supplied. Use **Full table** to expand the ledger and **Undo** to reverse the last row deletion.
+Roster data stays in the browser session. The app guards navigation while a roster is open and restores the roster after refresh in the same tab. Use **Export Excel** for a file you can keep. The app suggests semester when importing class codes such as ABC4A. Quick class changes preserve the existing semester unless a semester is supplied. Use **Full table** to expand the ledger and **Undo** to reverse the last row deletion.
 
 ## Scan a paper list
 
