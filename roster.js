@@ -149,8 +149,11 @@ function renderRows(movements) {
         clearPreview();
         if (key === "id") showDuplicateFlags();
       });
+      let previousPosition = member.position;
       if (key === "position") input.addEventListener("change", () => {
-        member.position = normalizePosition(input.value);
+        const knownPositions = [...selected.order, previousPosition, ...data().filter((record) => record !== member).map(({ position }) => position)];
+        member.position = normalizePosition(input.value, knownPositions);
+        previousPosition = member.position;
         input.value = member.position;
         const sorted = sortedMembers(data(), selected.order);
         if (sorted.every((record, index) => record === data()[index])) return;
@@ -401,7 +404,7 @@ el("updates").addEventListener("input", ({ target: input }) => {
   setMatchStatus(el("update-target-status"), match?.ambiguous ? match.error : "", Boolean(match?.ambiguous));
 });
 function previewUpdates() {
-  showProposals(proposeUpdates(el("updates").value, data()), "manual");
+  showProposals(proposeUpdates(el("updates").value, data(), selected.order), "manual");
   if (!proposals.length) message("Paste an update first.", true);
   else el("change-preview-title").focus();
 }
@@ -492,7 +495,7 @@ assistForm.addEventListener("submit", async (event) => {
     }
     const fields = [["kelas", result.changes.className], ["sem", result.changes.semester], ["jawatan", result.changes.position]];
     const line = [target, ...fields.filter(([, value]) => value).map(([key, value]) => `${key}=${value}`)].join(" | ");
-    const [proposal] = proposeUpdates(line, data());
+    const [proposal] = proposeUpdates(line, data(), selected.order);
     if (proposal?.member !== match.member) {
       assistStatus.textContent = proposal?.error || "The member changed. Enter the name or No. Pendaftaran again.";
       return;
@@ -649,7 +652,7 @@ el("stage-photo-updates").addEventListener("click", () => {
   const { updates } = readPhotoText(scanText.value);
   if (!updates.length) { scanFeedback.textContent = "No updates found. Check the No. Pendaftaran and the fields in the recognized text."; return; }
   const sheet = selected;
-  const entries = proposeUpdates(updates.join("\n"), data());
+  const entries = proposeUpdates(updates.join("\n"), data(), selected.order);
   const count = entries.filter(({ changes }) => changes?.length).length;
   renderChangeList(el("scan-changes"), entries, "photo");
   showPhotoConfirmation(count ? "Apply these changes?" : "No changes ready to apply",

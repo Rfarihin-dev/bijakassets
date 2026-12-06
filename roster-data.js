@@ -5,7 +5,12 @@ export const roleKey = (value) => clean(value).replace(/\s*([/&])\s*/g, "$1").re
 const chairTitle = "Pengerusi / Senator";
 const leadershipOrder = [chairTitle, "Timbalan Pengerusi", "Setiausaha", "Penolong Setiausaha", "Bendahari", "Penolong Bendahari"];
 const committeeOrder = ["EXCO", "AJK", "Ahli"];
-const roleWords = ["pengerusi", "senator", "timbalan", "setiausaha", "penolong", "bendahari"];
+const roleWords = [
+  "pengerusi", "senator", "timbalan", "setiausaha", "penolong", "bendahari",
+  "exco", "ajk", "ahli", "ketua", "biro", "teknikal", "protokol", "publisiti",
+  "multimedia", "logistik", "kebajikan", "akademik", "keusahawanan", "kewangan",
+  "sukan", "kebudayaan", "dokumentasi", "keselamatan", "perhubungan",
+];
 const acronyms = new Set(["ajk", "ccjp", "exco", "ict", "it", "jk", "jpk", "mpp", "pr", "tmk", "vip"]);
 const romanDigits = [[90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
 const roleNumber = /^(.*\S)[\s-]+([1-9][0-9]?|(?=[xlcvi]+$)(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))$/i;
@@ -33,13 +38,30 @@ function isOneEditAway(word, candidate) {
 }
 
 function correctRoleWord(word) {
-  if (roleWords.includes(word)) return word;
+  if (word.length < 3 || roleWords.includes(word) || acronyms.has(word) || romanNumbers.has(word)) return word;
   const matches = roleWords.filter((candidate) => isOneEditAway(word, candidate));
   return matches.length === 1 ? matches[0] : word;
 }
 
-export function normalizePosition(value) {
-  const key = roleKey(value).replace(/[\p{L}\p{M}]+/gu, correctRoleWord);
+export function normalizePosition(value, knownPositions = []) {
+  const original = roleKey(value);
+  if (!original) return "";
+  const baseOf = (key) => key.match(roleNumber)?.[1] ?? key;
+  const originalBase = baseOf(original);
+  const knownBases = new Set(knownPositions.map((label) => baseOf(roleKey(label))).filter(Boolean));
+  if (knownBases.has(originalBase)) return formatPositionKey(original);
+
+  const key = original.replace(/[\p{L}\p{M}]+/gu, correctRoleWord);
+  const base = baseOf(key);
+  if (base.length >= 5 && !knownBases.has(base)) {
+    const matches = [...knownBases].filter((candidate) => isOneEditAway(base, candidate));
+    if (matches.length === 1) return formatPositionKey(matches[0] + key.slice(base.length));
+    if (matches.length > 1) return formatPositionKey(original);
+  }
+  return formatPositionKey(key);
+}
+
+function formatPositionKey(key) {
   if (/^(?:pengerusi(?:[/&]senator)?|senator(?:[/&]pengerusi)?)$/.test(key)) return chairTitle;
   return key.split(/([/&])/).map((part) => part === "/" || part === "&" ? ` ${part} ` : formatPositionTitle(part)).join("");
 }
@@ -167,7 +189,7 @@ export function idCounts(members) {
   return counts;
 }
 
-export function readUpdate(line) {
+export function readUpdate(line, knownPositions) {
   const parts = line.split(line.includes("|") ? "|" : ",").map(clean);
   if (/^\d{1,3}[.)]?$/.test(parts[0]) && parts.length >= 5) parts.shift();
   const idIndex = parts.findIndex(isRegistration);
@@ -188,7 +210,7 @@ export function readUpdate(line) {
     else position.push(part);
   }
   update.position ||= position.join(", ");
-  update.position = normalizePosition(update.position);
+  update.position = normalizePosition(update.position, knownPositions);
   return update;
 }
 
@@ -220,10 +242,11 @@ export function createMemberMatcher(members) {
   };
 }
 
-export function proposeUpdates(text, members) {
+export function proposeUpdates(text, members, order = []) {
   const matchMember = createMemberMatcher(members);
+  const knownPositions = [...order, ...members.map(({ position }) => position)];
   const lines = text.split(/\r?\n/).map((line, index) => ({ line: index + 1, update: clean(line) })).filter((entry) => entry.update);
-  const parsed = lines.map(({ line, update }) => ({ line, parsed: readUpdate(update) }));
+  const parsed = lines.map(({ line, update }) => ({ line, parsed: readUpdate(update, knownPositions) }));
   const resolved = parsed.map(({ line, parsed: update }) => {
     if (!update) return { line, error: "Could not read this update." };
     const { member, error } = matchMember(update.target);
