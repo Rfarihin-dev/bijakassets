@@ -40,9 +40,23 @@
           <header class="panel-heading"><span class="tool-mark update-mark" aria-hidden="true"></span><h2 id="updates-heading">Quick updates</h2></header>
           <div class="source-body">
             <label for="updates">Paste one update per line</label>
-            <p class="hint" id="update-format">Enter the No. Pendaftaran or the start of a name, then the field to change. For semester, use <code>sem=4</code>.</p>
+            <p class="hint" id="update-format">Enter the No. Pendaftaran or a unique part of the name, then the field to change. For semester, use <code>sem=4</code>.</p>
             <textarea id="updates" rows="4" aria-describedby="update-format" spellcheck="false" placeholder="No. Pendaftaran, DAC5A&#10;Nama ringkas, Setiausaha" disabled></textarea>
             <button type="button" id="preview-updates" class="btn-primary" disabled>Preview updates</button>
+            <details id="roster-assist" class="roster-assist">
+              <summary>Ask ILMU</summary>
+              <p id="assist-status" class="hint" role="status"></p>
+              <form id="assist-form" hidden autocomplete="off">
+                <label for="assist-target">Member</label>
+                <input id="assist-target" type="text" placeholder="Short name or No. Pendaftaran" maxlength="180" required>
+                <label for="assist-message">Change to make</label>
+                <textarea id="assist-message" rows="2" placeholder="Jadikan Timbalan Pengerusi" aria-describedby="assist-privacy" maxlength="300" required></textarea>
+                <p id="assist-privacy" class="hint">Only the change text is sent to ILMU. Enter names and registration numbers in Member.</p>
+                <label for="assist-code">Access code</label>
+                <input id="assist-code" type="password" maxlength="256" required>
+                <button id="assist-submit" type="submit" class="btn-secondary">Draft with ILMU</button>
+              </form>
+            </details>
             <div id="change-preview" hidden><ul id="changes"></ul><button id="apply" type="button" class="btn-secondary">Apply matched changes</button></div>
           </div>
         </section></div>
@@ -56,14 +70,7 @@
             </div>
             <input id="roster-photo" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Scan photo" hidden>
             <p id="scan-status" class="hint" role="status" hidden></p>
-            <div id="scan-review" hidden>
-              <label for="scan-text">Recognized text</label>
-              <textarea id="scan-text" rows="5" spellcheck="false"></textarea>
-              <div class="scan-actions">
-                <button id="stage-photo-updates" class="btn-secondary" type="button">Preview scanned updates</button>
-                <button id="create-photo-roster" class="btn-secondary" type="button">Create draft roster</button>
-              </div>
-            </div>
+            <button id="reopen-scan" class="btn-secondary" type="button" hidden>Review scanned photo</button>
           </div>
         </section>
       </div>
@@ -96,6 +103,31 @@
       </section></div>
     </div>
   </main>
+  <dialog id="scan-review" class="scan-dialog" aria-labelledby="scan-review-title">
+    <header class="scan-dialog-heading">
+      <h2 id="scan-review-title">Review scanned photo</h2>
+      <button id="close-scan" type="button" class="btn-secondary">Close</button>
+    </header>
+    <div class="scan-compare">
+      <figure><figcaption>Original photo</figcaption><img id="scan-image" alt="Original roster photo"></figure>
+      <div>
+        <label for="scan-text">Recognized text</label>
+        <p class="hint" id="scan-text-hint">Check names, No. Pendaftaran and roles against the photo. You can correct the text here.</p>
+        <textarea id="scan-text" rows="7" spellcheck="false" aria-describedby="scan-text-hint"></textarea>
+        <div class="scan-actions">
+          <button id="stage-photo-updates" class="btn-secondary" type="button">Compare with current roster</button>
+          <button id="create-photo-roster" class="btn-secondary" type="button">Preview new roster</button>
+        </div>
+      </div>
+    </div>
+    <p id="scan-review-status" class="hint" role="status"></p>
+    <section id="scan-confirmation" aria-labelledby="scan-confirm-title" hidden>
+      <h3 id="scan-confirm-title" tabindex="-1"></h3>
+      <p id="scan-confirm-detail" class="hint"></p>
+      <ul id="scan-changes"></ul>
+      <button id="confirm-scan" type="button" class="btn-primary"></button>
+    </section>
+  </dialog>
   <dialog id="full-table" class="full-table" aria-labelledby="full-table-title">
     <header class="full-table-toolbar">
       <h2 id="full-table-title">Full roster table</h2>

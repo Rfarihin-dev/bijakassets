@@ -1,4 +1,4 @@
-import { keys, clean, identity, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
+import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
 
 const el = (id) => document.getElementById(id);
@@ -11,6 +11,7 @@ const sample = [
 let sheets = [];
 let selected = null;
 let proposals = [];
+let previewSource = null;
 let dirty = false;
 let importVersion = 0;
 let xlsxReady;
@@ -41,6 +42,7 @@ function message(text, error = false) {
 
 function clearPreview() {
   proposals = [];
+  previewSource = null;
   el("change-preview").hidden = true;
 }
 
@@ -116,6 +118,8 @@ function renderRows(animate = false) {
         if (key === "id") showDuplicateFlags();
       });
       if (key === "position") input.addEventListener("change", () => {
+        member.position = normalizePosition(input.value);
+        input.value = member.position;
         const sorted = sortedMembers(data(), selected.order);
         if (sorted.every((record, index) => record === data()[index])) return;
         selected.members = sorted;
@@ -176,6 +180,8 @@ function selectSheet(index) {
   selected = sheets[index];
   el("search").value = "";
   el("updates").value = "";
+  el("assist-target").value = "";
+  el("assist-message").value = "";
   el("order").value = selected.order.join("\n");
   clearPreview();
   el("undo-box").hidden = deleted?.sheet !== selected;
@@ -270,36 +276,132 @@ el("sheet").addEventListener("change", () => {
 el("search").addEventListener("input", renderRows);
 el("updates").addEventListener("input", clearPreview);
 function previewUpdates() {
-  proposals = proposeUpdates(el("updates").value, data());
-  el("change-preview").hidden = !proposals.length;
-  el("changes").replaceChildren(...proposals.map((proposal) => {
-    const item = document.createElement("li");
-    const details = proposal.error || (proposal.changes.length ? proposal.changes.map(({ key, before, after }) => labels[key] + ": " + (before || "blank") + " → " + after).join(" · ") : "No change.");
-    item.textContent = "Line " + proposal.line + " · " + (proposal.member ? proposal.member.name + " · " : "") + details;
-    return item;
-  }));
-  el("apply").disabled = !proposals.some((item) => item.changes?.length);
+  showProposals(proposeUpdates(el("updates").value, data()), "manual");
   if (!proposals.length) message("Paste an update first.", true);
 }
+
+function showProposals(next, source) {
+  proposals = next;
+  previewSource = source;
+  el("change-preview").hidden = !proposals.length;
+  renderChangeList(el("changes"), proposals, source);
+  el("apply").disabled = !proposals.some((item) => item.changes?.length);
+}
+
+function renderChangeList(list, entries, source) {
+  list.replaceChildren(...entries.map((proposal) => {
+    const item = document.createElement("li");
+    const details = proposal.error || (proposal.changes.length ? proposal.changes.map(({ key, before, after }) => labels[key] + ": " + (before || "blank") + " → " + after).join(" · ") : "No change.");
+    const origin = source === "ilmu" ? "ILMU draft" : "Line " + proposal.line;
+    item.textContent = origin + " · " + (proposal.member ? proposal.member.name + " · " : "") + details;
+    return item;
+  }));
+}
 el("preview-updates").addEventListener("click", previewUpdates);
-el("apply").addEventListener("click", () => {
+
+const assist = el("roster-assist");
+const assistForm = el("assist-form");
+const assistStatus = el("assist-status");
+assist.addEventListener("toggle", async () => {
+  if (!assist.open || !assistForm.hidden) return;
+  assistStatus.textContent = "Checking ILMU availability…";
+  try {
+    const response = await fetch("/api/roster-assist", { signal: AbortSignal.timeout(5000) });
+    if (!response.ok || !(await response.json()).available) throw new Error();
+    assistForm.hidden = false;
+    assistStatus.textContent = "Describe a new class, semester or position in Malay or English.";
+  } catch {
+    assistStatus.textContent = "Ask ILMU is unavailable. You can still preview updates manually.";
+  }
+});
+
+assistForm.addEventListener("input", () => {
+  if (previewSource === "ilmu") clearPreview();
+});
+
+assistForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!selected) {
+    assistStatus.textContent = "Open a roster or try fictional data first.";
+    return;
+  }
+  const targetInput = el("assist-target");
+  const instructionInput = el("assist-message");
+  const target = clean(targetInput.value);
+  const instruction = clean(instructionInput.value);
+  const [match] = /[|,\r\n]/.test(target) ? [] : proposeUpdates(`${target} | sem=1`, data());
+  if (!match?.member) {
+    assistStatus.textContent = match?.error || "Enter one name or No. Pendaftaran.";
+    targetInput.select();
+    return;
+  }
+  const normalized = (value) => clean(value).normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+  const typed = normalized(instruction);
+  const identifiers = [target, match.member.name, match.member.id].map(normalized).filter(Boolean);
+  if (!instruction || identifiers.some((value) => (` ${typed.replace(/[,.;!?]/g, " ")} `).includes(` ${value} `))) {
+    assistStatus.textContent = "Describe only the change, for example ‘Jadikan Timbalan Pengerusi’.";
+    instructionInput.focus();
+    return;
+  }
+  const sheet = selected;
+  const submit = el("assist-submit");
+  submit.disabled = true;
+  assistStatus.textContent = "Drafting with ILMU…";
+  try {
+    const response = await fetch("/api/roster-assist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: instruction, code: el("assist-code").value }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    if (selected !== sheet || clean(targetInput.value) !== target || clean(instructionInput.value) !== instruction) {
+      assistStatus.textContent = "The selected draft changed. Ask ILMU again to preview it.";
+      return;
+    }
+    const fields = [["kelas", result.changes.className], ["sem", result.changes.semester], ["jawatan", result.changes.position]];
+    const line = [target, ...fields.filter(([, value]) => value).map(([key, value]) => `${key}=${value}`)].join(" | ");
+    const [proposal] = proposeUpdates(line, data());
+    if (proposal?.member !== match.member) {
+      assistStatus.textContent = proposal?.error || "The member changed. Enter the name or No. Pendaftaran again.";
+      return;
+    }
+    showProposals([proposal], "ilmu");
+    assistStatus.textContent = proposal.changes.length ? "Review the ILMU draft below before applying." : "The member already has these details.";
+  } catch (error) {
+    assistStatus.textContent = error.message || "Could not draft the update. Try again or enter it manually.";
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+el("apply").addEventListener("click", () => applyUpdates(proposals, previewSource));
+
+function applyUpdates(entries, source) {
   let count = 0;
-  for (const { member, changes } of proposals) {
+  for (const { member, changes } of entries) {
     if (!changes?.length) continue;
     changes.forEach(({ key, after }) => { member[key] = after; });
     count++;
   }
   if (!count) return;
-  const unresolved = new Set(proposals.filter(({ error }) => error).map(({ line }) => line));
-  const remaining = el("updates").value.split(/\r?\n/).filter((_, index) => unresolved.has(index + 1));
+  let remaining = [];
+  if (source === "manual") {
+    const unresolved = new Set(entries.filter(({ error }) => error).map(({ line }) => line));
+    remaining = el("updates").value.split(/\r?\n/).filter((_, index) => unresolved.has(index + 1));
+    el("updates").value = remaining.join("\n");
+  } else if (source === "ilmu") {
+    el("assist-message").value = "";
+    assistStatus.textContent = "Change applied to the roster.";
+  }
   clearPreview();
-  el("updates").value = remaining.join("\n");
   selected.members = sortedMembers(data(), selected.order);
   dirty = true;
   renderRows(true);
   message(count + (count === 1 ? " member updated." : " members updated.") + " Rows have been sorted by position."
     + (remaining.length ? " Unmatched updates are still in the input." : ""));
-});
+}
 el("sort").addEventListener("click", () => {
   const customOrder = [...new Map(el("order").value.split(/\r?\n/).map(clean).filter(Boolean).map((label) => [positionRankKey(label), label])).values()];
   selected.order = customOrder.length ? customOrder : positionOrder(data());
@@ -351,16 +453,45 @@ function scanStatus(text) {
   status.hidden = !text;
 }
 
+const scanReview = el("scan-review");
+const scanImage = el("scan-image");
+const scanText = el("scan-text");
+const scanFeedback = el("scan-review-status");
+const scanConfirmation = el("scan-confirmation");
+const confirmScan = el("confirm-scan");
+let imageUrl;
+let confirmPhotoDraft;
+
+function clearPhotoDraft() {
+  scanConfirmation.hidden = true;
+  confirmPhotoDraft = null;
+  el("scan-changes").replaceChildren();
+  scanFeedback.textContent = "";
+}
+
+el("reopen-scan").addEventListener("click", () => scanReview.showModal());
+el("close-scan").addEventListener("click", () => scanReview.close());
+scanReview.addEventListener("close", clearPhotoDraft);
+scanText.addEventListener("input", clearPhotoDraft);
+confirmScan.addEventListener("click", () => confirmPhotoDraft?.());
+
 async function importPhoto(file) {
   el("open-photo").disabled = true;
-  el("scan-review").hidden = true;
-  el("scan-text").value = "";
+  el("reopen-scan").hidden = true;
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  scanImage.removeAttribute("src");
+  scanText.value = "";
+  clearPhotoDraft();
   scanStatus("Preparing photo scanner…");
   try {
     const text = await scanPhoto(file, scanStatus);
-    el("scan-text").value = text.trim();
-    el("scan-review").hidden = false;
-    scanStatus(text.trim() ? "Check spelling and registration numbers before continuing." : "No text found. Try a clear, straight photo with good lighting.");
+    imageUrl = URL.createObjectURL(file);
+    scanImage.src = imageUrl;
+    scanText.value = text.trim();
+    el("reopen-scan").hidden = false;
+    scanStatus("Photo scanned. Review the result before updating your roster.");
+    if (!text.trim()) scanFeedback.textContent = "No text found. Enter a correction or try a clearer photo.";
+    if (!fullTable.open) scanReview.showModal();
   } catch (error) {
     scanStatus(error.message || "Could not read this photo.");
   } finally {
@@ -368,23 +499,62 @@ async function importPhoto(file) {
   }
 }
 
+function showPhotoConfirmation(title, detail, button, confirm) {
+  const heading = el("scan-confirm-title");
+  heading.textContent = title;
+  el("scan-confirm-detail").textContent = detail;
+  confirmPhotoDraft = confirm;
+  confirmScan.hidden = !confirm;
+  confirmScan.textContent = button;
+  scanConfirmation.hidden = false;
+  heading.focus();
+}
+
 el("stage-photo-updates").addEventListener("click", () => {
-  if (!selected) { scanStatus("Open an Excel roster first, or create a draft from this photo."); return; }
-  const { updates } = readPhotoText(el("scan-text").value);
-  if (!updates.length) { scanStatus("No update rows matched the expected No. Pendaftaran format. Correct the text and try again."); return; }
-  el("updates").value = [el("updates").value.trim(), ...updates].filter(Boolean).join("\n");
-  previewUpdates();
-  scanStatus(updates.length + " scanned rows sent to the update preview. Check the preview before applying.");
+  clearPhotoDraft();
+  if (!selected) { scanFeedback.textContent = "Open an Excel roster first, or preview a new roster from this photo."; return; }
+  const { updates } = readPhotoText(scanText.value);
+  if (!updates.length) { scanFeedback.textContent = "No updates found. Check the No. Pendaftaran and the fields in the recognized text."; return; }
+  const sheet = selected;
+  const entries = proposeUpdates(updates.join("\n"), data());
+  const count = entries.filter(({ changes }) => changes?.length).length;
+  renderChangeList(el("scan-changes"), entries, "photo");
+  showPhotoConfirmation(count ? "Apply these changes?" : "No changes ready to apply",
+    count ? "Check the current and proposed values. Rows without a match stay unchanged." : "Correct the recognized text and compare again if something is missing.",
+    count === 1 ? "Confirm 1 update" : `Confirm ${count} updates`, count ? () => {
+      if (selected !== sheet || entries.some(({ member }) => member && !data().includes(member))) {
+        clearPhotoDraft();
+        scanFeedback.textContent = "The roster changed. Compare the photo again.";
+        return;
+      }
+      applyUpdates(entries, "photo");
+      scanReview.close();
+    } : null);
 });
 
 el("create-photo-roster").addEventListener("click", () => {
-  const { members } = readPhotoText(el("scan-text").value);
-  if (!members.length) { scanStatus("No rows contained both a name and a recognizable No. Pendaftaran."); return; }
-  if (!canReplace()) return;
-  ++importVersion;
-  loadSheets([{ name: "Scanned roster", members, order: positionOrder(members) }], "Draft from photo · " + members.length + " rows");
-  dirty = true;
-  message("Photo draft created. Compare names, numbers and positions with the original before exporting.");
+  clearPhotoDraft();
+  const { members } = readPhotoText(scanText.value);
+  if (!members.length) { scanFeedback.textContent = "No rows contained both a name and a recognizable No. Pendaftaran."; return; }
+  const counts = idCounts(members);
+  el("scan-changes").replaceChildren(...members.map((member) => {
+    const row = document.createElement("li");
+    const details = [member.name, member.id, member.className, member.semester && `Semester ${member.semester}`, member.position];
+    if (counts.get(identity(member.id)) > 1) details.push("Repeated No. Pendaftaran");
+    row.textContent = details.filter(Boolean).join(" · ");
+    return row;
+  }));
+  const count = members.length === 1 ? "1 member" : `${members.length} members`;
+  showPhotoConfirmation(`Create a draft with ${count}?`,
+    selected ? "Check this list against the photo. Confirming opens a new roster in this tab." : "Check this list against the photo before confirming.",
+    "Confirm and create roster", () => {
+      if (!canReplace()) return;
+      ++importVersion;
+      loadSheets([{ name: "Scanned roster", members, order: positionOrder(members) }], "Draft from photo · " + members.length + " rows");
+      dirty = true;
+      message("Photo draft created. Compare names, numbers and positions with the original before exporting.");
+      scanReview.close();
+    });
 });
 el("download").addEventListener("click", async () => {
   if (data().some(({ name, id }) => !name || !id)) {

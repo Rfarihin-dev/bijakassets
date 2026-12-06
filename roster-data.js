@@ -3,12 +3,48 @@ export const clean = (value) => String(value ?? "").trim();
 export const identity = (value) => clean(value).replace(/\s/g, "").toUpperCase();
 export const roleKey = (value) => clean(value).replace(/\s*([/&])\s*/g, "$1").replace(/\s+/g, " ").toLowerCase();
 const leadershipOrder = ["Pengerusi", "Timbalan Pengerusi", "Setiausaha", "Penolong Setiausaha", "Bendahari", "Penolong Bendahari"];
+const committeeOrder = ["EXCO", "AJK", "Ahli"];
+const acronyms = new Set(["ajk", "ccjp", "exco", "ict", "it", "jk", "jpk", "mpp", "pr", "tmk", "vip"]);
+const romanDigits = [[90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+const roleNumber = /^(.*\S)[\s-]+([1-9][0-9]?|(?=[xlcvi]+$)(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))$/i;
+
+function toRoman(number) {
+  let result = "";
+  for (const [value, symbol] of romanDigits) {
+    const count = Math.floor(number / value);
+    result += symbol.repeat(count);
+    number %= value;
+  }
+  return result;
+}
+const romanNumbers = new Map(Array.from({ length: 99 }, (_, index) => [toRoman(index + 1).toLowerCase(), index + 1]));
+
+export function normalizePosition(value) {
+  return roleKey(value).split(/([/&])/).map((part) => part === "/" || part === "&" ? ` ${part} ` : formatPositionTitle(part)).join("");
+}
+
+function formatPositionTitle(key) {
+  key = key.replace(/\bpenegrusi\b/g, "pengerusi").replace(/\b(?:timblaan|timabalan)\b/g, "timbalan")
+    .replace(/\bsetiusaha\b/g, "setiausaha").replace(/\bbendahri\b/g, "bendahari");
+  const numbered = key.match(roleNumber);
+  const base = numbered ? numbered[1] : key;
+  const title = base.replace(/\p{L}[\p{L}\p{M}]*/gu, (word) => acronyms.has(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1));
+  if (!numbered) return title;
+  const suffix = /^\d/.test(numbered[2]) ? toRoman(Number(numbered[2])) : numbered[2].toUpperCase();
+  return `${title} ${suffix}`;
+}
 
 export function positionRankKey(position) {
-  const key = roleKey(position);
-  if (key === "pengerusi/senator") return "pengerusi";
-  if (key === "naib pengerusi" || key === "timbalan pengerusi/senator") return "timbalan pengerusi";
-  return key;
+  return roleKey(normalizePosition(position)).replace(/^naib pengerusi\b/, "timbalan pengerusi")
+    .replace(/^(?:naib|timbalan|pembantu) (setiausaha|bendahari)\b/, "penolong $1")
+    .replace(/(pengerusi(?: [xlcvi]+)?)\/senator\b/g, "$1");
+}
+
+function positionGroup(key) {
+  const numbered = key.match(roleNumber);
+  const base = numbered?.[1] ?? key;
+  const family = base.match(/^(?:exco|ajk|ahli)(?=$| )/)?.[0] ?? base;
+  return { base, family, number: romanNumbers.get(numbered?.[2]) ?? 0 };
 }
 const aliases = {
   number: /^(bil|no|number)$/,
@@ -56,6 +92,7 @@ export function readRoster(XLSX, sheet) {
     const member = Object.fromEntries(keys.map((key) => [key, clean(cells[columns[key]])]));
     if (!member.name && !member.id) return;
     member.position ||= positions.get(rowIndex) ?? "";
+    member.position = normalizePosition(member.position);
     if (!member.name && !member.className && !member.position && !clean(cells[columns.number])
       && !isRegistration(member.id)) return;
     member.semester ||= suggestedSemester(member.className);
@@ -69,7 +106,10 @@ export function positionOrder(members) {
   const found = new Map();
   for (const member of members) {
     const key = positionRankKey(member.position);
-    if (key && !found.has(key)) found.set(key, member.position);
+    const { base, family } = positionGroup(key);
+    if (key && !found.has(family) && base === family) {
+      found.set(family, key === base ? normalizePosition(member.position) : normalizePosition(base));
+    }
   }
   const leaders = leadershipOrder.map((position) => {
     const key = positionRankKey(position);
@@ -77,16 +117,26 @@ export function positionOrder(members) {
     found.delete(key);
     return label;
   });
-  return [...leaders, ...found.values()];
+  const committees = committeeOrder.map((position) => {
+    const key = positionRankKey(position);
+    const label = found.get(key) ?? position;
+    found.delete(key);
+    return label;
+  });
+  return [...leaders, ...found.values(), ...committees];
 }
 
 export function sortedMembers(members, order) {
   const ranks = new Map(order.map((label, index) => [positionRankKey(label), index]));
   const collator = new Intl.Collator("ms-MY", { numeric: true, sensitivity: "base" });
-  function rank(position) { return ranks.get(positionRankKey(position)) ?? (clean(position) ? order.length : order.length + 1); }
-  return [...members].sort((a, b) => rank(a.position) - rank(b.position)
-    || collator.compare(positionRankKey(a.position), positionRankKey(b.position))
-    || collator.compare(a.name, b.name));
+  const ranked = members.map((member) => {
+    const key = positionRankKey(member.position);
+    const { base, family, number } = positionGroup(key);
+    const rank = ranks.get(key) ?? ranks.get(base) ?? ranks.get(family) ?? (key ? order.length : order.length + 1);
+    return { member, rank, base, number };
+  });
+  return ranked.sort((a, b) => a.rank - b.rank || collator.compare(a.base, b.base) || a.number - b.number
+    || collator.compare(a.member.name, b.member.name)).map(({ member }) => member);
 }
 
 export function idCounts(members) {
@@ -119,6 +169,7 @@ export function readUpdate(line) {
     else position.push(part);
   }
   update.position ||= position.join(", ");
+  update.position = normalizePosition(update.position);
   return keys.some((key) => key !== "id" && update[key]) ? update : null;
 }
 
@@ -136,14 +187,17 @@ export function proposeUpdates(text, members) {
   }
   const lines = text.split(/\r?\n/).map((line, index) => ({ line: index + 1, update: clean(line) })).filter((entry) => entry.update);
   const parsed = lines.map(({ line, update }) => ({ line, parsed: readUpdate(update) }));
-  const normalizedName = (value) => clean(value).normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
+  const normalizedName = (value) => clean(value).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const names = members.map((member) => ({ member, name: ` ${normalizedName(member.name)} ` }));
   const resolved = parsed.map(({ line, parsed: update }) => {
     if (!update) return { line, error: "Could not read this update." };
     const query = normalizedName(update.target);
-    const exact = update.id ? [] : members.filter((m) => normalizedName(m.name) === query);
-    const matches = update.id ? (byId.get(identity(update.id)) ?? []) : exact.length ? exact
-      : members.filter((m) => normalizedName(m.name).startsWith(query + " "));
-    if (matches.length !== 1) return { line, error: matches.length ? "Multiple members match. Use the No. Pendaftaran or edit the right row directly." : "No member matches. Check the name or No. Pendaftaran." };
+    const matches = update.id ? (byId.get(identity(update.id)) ?? [])
+      : names.filter(({ name }) => query && name.includes(` ${query} `)).map(({ member }) => member);
+    if (matches.length > 1) return { line, error: update.id
+      ? "Multiple members share this No. Pendaftaran. Enter the full name or edit the right row directly."
+      : "Multiple members match. Enter a fuller name or the No. Pendaftaran." };
+    if (!matches.length) return { line, error: "No member matches. Check the name or No. Pendaftaran." };
     const member = matches[0];
     const changes = keys.filter((key) => key !== "id" && update[key] && update[key] !== member[key])
       .map((key) => ({ key, before: member[key], after: update[key] }));
@@ -166,9 +220,14 @@ export function readPhotoText(text) {
     const after = line.slice(id.index + id[0].length).replace(/^[\s|,;]+/, "");
     const cls = after.match(/^([A-Z]{2,6}[1-9][A-Z])\b/i);
     const className = cls?.[1].toUpperCase() ?? "";
-    const position = clean(after.slice(cls?.[0].length ?? 0).replace(/^[\s|,;]+/, ""));
-    if (className || position) updates.push([id[0], className, position].filter(Boolean).join(" | "));
-    if (name) members.push({ name, id: id[0], className, semester: suggestedSemester(className), position });
+    const remainder = after.slice(cls?.[0].length ?? 0);
+    const semesterField = /\bsem(?:ester)?\s*[:=]\s*(\d{1,2})\b/i;
+    const semester = remainder.match(semesterField)?.[1] ?? "";
+    const position = normalizePosition(remainder.replace(semesterField, "").replace(/^[\s|,;]+|[\s|,;]+$/g, ""));
+    const fields = [["nama", name], ["kelas", className], ["sem", semester], ["jawatan", position]];
+    const draft = fields.filter(([, value]) => value).map(([key, value]) => `${key}=${value.replace(/\|/g, " ")}`);
+    if (draft.length) updates.push([id[0], ...draft].join(" | "));
+    if (name) members.push({ name, id: id[0], className, semester: semester || suggestedSemester(className), position });
   }
   return { updates, members };
 }
