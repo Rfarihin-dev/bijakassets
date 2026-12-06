@@ -1,6 +1,6 @@
 import { keys, clean, identity, normalizePosition, positionRankKey, readRoster, positionOrder, sortedMembers, suggestedSemester, idCounts, createMemberMatcher, readUpdate, proposeUpdates, makeExport, readPhotoText } from "./roster-data.js";
 import { scanPhoto } from "./roster-scan.js";
-import { memberGender, isCommitteeGroup, isBureauLead } from "./roster-data.js";
+import { memberGender, isCommitteeGroup, isBureauLead, positionMatchError } from "./roster-data.js";
 import { readExportTemplate, writeRosterExport } from "./roster-template.js";
 
 const el = (id) => document.getElementById(id);
@@ -259,6 +259,14 @@ function renderRows(movements) {
       let previousPosition = member.position;
       if (key === "position") input.addEventListener("change", () => {
         const knownPositions = [...selected.order, previousPosition, ...data().filter((record) => record !== member).map(({ position }) => position)];
+        const error = positionMatchError(input.value, knownPositions);
+        if (error) {
+          member.position = previousPosition;
+          input.value = previousPosition;
+          markDirty();
+          message(error, true);
+          return;
+        }
         member.position = normalizePosition(input.value, knownPositions);
         previousPosition = member.position;
         input.value = member.position;

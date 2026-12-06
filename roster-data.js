@@ -43,9 +43,53 @@ function correctRoleWord(word) {
   return matches.length === 1 ? matches[0] : word;
 }
 
+export function compoundPositionMatches(value, knownPositions = []) {
+  const key = roleKey(value).replace(/^ketua\s+/, "");
+  const words = (text) => text.replace(/\bbiro\b|\bdan\b/g, " ")
+    .match(/[\p{L}\p{M}\p{N}]+/gu)?.map(correctRoleWord).filter((word) => word !== "biro") ?? [];
+  const query = words(key);
+  if (!query.length) return [];
+  const matches = new Map();
+  for (const label of knownPositions) {
+    const candidate = roleKey(label).replace(/^ketua\s+/, "");
+    if (!/[&/,]|\bdan\b/.test(candidate)) continue;
+    const tokens = words(candidate);
+    if (query.length > tokens.length) continue;
+    const remaining = [...tokens];
+    let matched = true;
+    for (const word of query) {
+      let index = remaining.indexOf(word);
+      if (index < 0 && word.length >= 4) {
+        const near = remaining.map((token, index) => ({ token, index }))
+          .filter(({ token }) => isOneEditAway(word, token));
+        if (near.length === 1) index = near[0].index;
+      }
+      if (index < 0) { matched = false; break; }
+      remaining.splice(index, 1);
+    }
+    if (!matched) continue;
+    const title = formatPositionKey(candidate);
+    if (candidate === key) return [title];
+    const signature = [...tokens].sort().join(" ");
+    if (!matches.has(signature)) matches.set(signature, title);
+  }
+  return [...matches.values()];
+}
+
+export function positionMatchError(value, knownPositions = []) {
+  if (/^(?:pengerusi(?:[/&]senator)?|senator(?:[/&]pengerusi)?)$/.test(roleKey(value))) return "";
+  const matches = compoundPositionMatches(value, knownPositions);
+  return matches.length > 1
+    ? "More than one position matches. Choose the full title: " + matches.join(" / ") + "."
+    : "";
+}
+
 export function normalizePosition(value, knownPositions = []) {
   const original = roleKey(value).replace(/^timb\.?\s+/, "timbalan ");
   if (!original) return "";
+  if (/^(?:pengerusi(?:[/&]senator)?|senator(?:[/&]pengerusi)?)$/.test(original)) return chairTitle;
+  const compound = compoundPositionMatches(original, knownPositions);
+  if (compound.length === 1) return (/^ketua\s+/.test(original) ? "Ketua " : "") + compound[0];
   const baseOf = (key) => key.match(roleNumber)?.[1] ?? key;
   const originalBase = baseOf(original);
   const knownBases = new Set(knownPositions.map((label) => baseOf(roleKey(label))).filter(Boolean));
@@ -246,6 +290,7 @@ export function readUpdate(line, knownPositions) {
     else position.push(part);
   }
   update.position ||= position.join(", ");
+  update.error = positionMatchError(update.position, knownPositions);
   update.position = normalizePosition(update.position, knownPositions);
   return update;
 }
@@ -285,6 +330,7 @@ export function proposeUpdates(text, members, order = []) {
   const parsed = lines.map(({ line, update }) => ({ line, parsed: readUpdate(update, knownPositions) }));
   const resolved = parsed.map(({ line, parsed: update }) => {
     if (!update) return { line, error: "Could not read this update." };
+    if (update.error) return { line, error: update.error };
     const { member, error } = matchMember(update.target);
     if (!member) return { line, error };
     const fields = keys.filter((key) => key !== "id" && update[key]);
