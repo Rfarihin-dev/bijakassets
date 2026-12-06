@@ -42,11 +42,14 @@ export function readExportTemplate(XLSX, bytes, workbook, name, members) {
   }));
   const styleByRow = new Map(sourceRows.map((row) => [Number(attr(row, "r")), { height: attr(row, "ht"), cells: Object.fromEntries(rowStyle(row)) }]));
   const groups = new Set();
+  const roleLabels = {};
   let leadExample;
   let normalExample;
   for (const member of members) {
     const style = styleByRow.get(member.sourceRow);
     const key = positionRankKey(member.position);
+    const label = sheet["E" + member.sourceRow]?.v;
+    if (key && typeof label === "string") roleLabels[key] = label.trim();
     if (!isBureau(member.position)) continue;
     if (!groups.has(key) && red(style?.cells.B)) {
       member.originalLead = key;
@@ -55,7 +58,11 @@ export function readExportTemplate(XLSX, bytes, workbook, name, members) {
     groups.add(key);
   }
   return {
-    styles, theme, header, first, leadExample, normalExample,
+    styles, theme, header, first, leadExample, normalExample, roleLabels,
+    print: Object.fromEntries(["printOptions", "pageMargins", "pageSetup"].map((tag) => {
+      const node = source.getElementsByTagName(tag)[0];
+      return [tag, Object.fromEntries([...(node?.attributes ?? [])].filter((item) => !item.namespaceURI).map(({ name, value }) => [name, value]))];
+    })),
     rows: Object.fromEntries(members.map(({ sourceRow }) => [sourceRow, styleByRow.get(sourceRow)])),
     redStyles: formats.map((_, index) => index).filter((index) => red(index)).map(String),
     columns: [...source.getElementsByTagName("col")].filter((col) => Number(attr(col, "min")) <= 5)
@@ -79,17 +86,31 @@ function rowXml(number, height, cells) {
   return `<row r="${number}"${height ? ` ht="${height}" customHeight="1"` : ""}>${cells.join("")}</row>`;
 }
 
-export function writeRosterExport(XLSX, members, template, sheetName, book) {
+let blankTemplate;
+
+export async function writeRosterExport(XLSX, members, template, sheetName, book) {
+  if (!template) {
+    blankTemplate ??= fetch(new URL("./roster-export-default.json", import.meta.url)).then((response) => {
+      if (!response.ok) throw new Error("Could not load the CCJP export layout. Try again.");
+      return response.json();
+    }).catch((error) => {
+      blankTemplate = null;
+      throw error;
+    });
+    template = await blankTemplate;
+  }
+  const first = template.first;
+  const printEnd = first + members.length - 1;
+  book.Workbook ??= {};
+  book.Workbook.Names = [{ Name: "_xlnm.Print_Area", Sheet: 0, Ref: `CCJP!$A$1:$E$${printEnd}` }];
   const generated = XLSX.write(book, { bookType: "xlsx", type: "array" });
   const zip = XLSX.CFB.read(new Uint8Array(generated), { type: "array" });
-  const first = template?.first ?? 2;
-  const merges = [...(template?.headerMerges ?? [])];
-  const rows = template?.header.map(({ number, height, cells }) =>
+  const merges = [...template.headerMerges];
+  const rows = template.header.map(({ number, height, cells }) =>
     rowXml(number, height, [
       ...cells.map(([column, style, value]) => cell(column, number, value, style)),
       ...(number === first - 1 ? [cell("F", number, "SEMESTER"), cell("G", number, "JANTINA")] : []),
-    ])) ?? [rowXml(1, "", ["BIL", "NAMA", "NOMBOR PENDAFTARAN", "KELAS", "J/KUASA", "SEMESTER", "JANTINA"].map((label, i) =>
-    cell("ABCDEFG"[i], 1, label)))];
+    ]));
   for (let i = 0; i < members.length;) {
     const head = members[i];
     const group = isBureau(head.position);
@@ -100,14 +121,19 @@ export function writeRosterExport(XLSX, members, template, sheetName, book) {
       const member = members[index];
       const saved = template?.rows[member.sourceRow];
       const leader = group && index === i;
-      const styles = { ...(saved?.cells ?? template?.normalExample?.cells) };
-      if (!template && leader) for (const column of "ABCD") styles[column] = "1";
-      if (template && (leader || Object.values(styles).some((style) => template.redStyles.includes(style)) && group)) {
+      const role = positionRankKey(member.position);
+      const styles = { ...(saved?.cells ?? template.normalExample?.cells) };
+      if (!saved && role === "pengerusi") Object.assign(styles, template.chairExample?.cells);
+      if (group) {
         const preferred = leader ? template.leadExample : template.normalExample;
-        for (const column of "ABCD") styles[column] = preferred?.cells[column] ?? styles[column];
+        for (const column of "ABCD") {
+          const isRed = template.redStyles.includes(styles[column]);
+          if (leader !== isRed) styles[column] = preferred?.cells[column] ?? styles[column];
+        }
       }
-      const values = [index + 1, member.name, member.id, member.className, index === i && group ? clean(member.position).replace(/^ketua\s+/i, "") : group ? "" : member.position, member.semester, member.gender || memberGender(member)];
-      rows.push(rowXml(first + index, saved?.height ?? "", values.map((value, j) => cell("ABCDEFG"[j], first + index, value, styles["ABCDE"[j]]))));
+      const roleLabel = template.roleLabels?.[role] ?? clean(member.position).replace(/^ketua\s+/i, "");
+      const values = [index + 1, member.name, member.id, member.className, group && index !== i ? "" : roleLabel, member.semester, member.gender || memberGender(member)];
+      rows.push(rowXml(first + index, saved?.height ?? template.normalExample?.height ?? "", values.map((value, j) => cell("ABCDEFG"[j], first + index, value, styles["ABCDE"[j]]))));
     }
     i = next;
   }
@@ -119,9 +145,16 @@ export function writeRosterExport(XLSX, members, template, sheetName, book) {
   for (const [index, [label, count]] of [["Lelaki", counts.L], ["Perempuan", counts.P], ["Belum disahkan", counts.unknown], ["Jumlah", members.length]].entries()) {
     rows.push(rowXml(totals + index, "", [cell("B", totals + index, label), cell("C", totals + index, count)]));
   }
-  const columns = template?.columns ?? [6, 55, 21, 12, 25].map((width, index) => ({ min: index + 1, max: index + 1, width }));
-  const hidden = template ? ' hidden="1"' : "";
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:G${totals + 3}"/><cols>${columns.map(({ min, max, width }) => `<col min="${min}" max="${max}" width="${width}" customWidth="1"/>`).join("")}<col min="6" max="7" width="12" customWidth="1"${hidden}/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}</worksheet>`;
+  const columns = template.columns;
+  const hidden = ' hidden="1"';
+  const print = {
+    printOptions: { horizontalCentered: "1" },
+    pageMargins: { left: "0.7", right: "0.7", top: "0.75", bottom: "0.75", header: "0", footer: "0" },
+    pageSetup: { paperSize: "9", scale: "74", orientation: "portrait" },
+  };
+  const printXml = Object.entries(print).map(([tag, defaults]) =>
+    `<${tag} ${Object.entries({ ...defaults, ...template.print?.[tag] }).map(([name, value]) => `${name}="${escape(value)}"`).join(" ")}/>`).join("");
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:G${totals + 3}"/><sheetViews><sheetView view="pageBreakPreview" topLeftCell="A1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${columns.map(({ min, max, width }) => `<col min="${min}" max="${max}" width="${width}" customWidth="1"/>`).join("")}<col min="6" max="7" width="12" customWidth="1"${hidden}/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}${printXml}</worksheet>`;
   const replacePart = (part, value) => {
     XLSX.CFB.utils.cfb_del(zip, part);
     XLSX.CFB.utils.cfb_add(zip, part, encoder.encode(value));
@@ -156,7 +189,7 @@ export function writeRosterExport(XLSX, members, template, sheetName, book) {
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = (sheetName || "CCJP").replace(/[^\p{L}\p{N} -]/gu, "-") + " - updated.xlsx";
+  link.download = (sheetName || "CCJP").replace(/[^\p{L}\p{N} -]/gu, "-") + " - formatted.xlsx";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

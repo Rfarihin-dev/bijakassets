@@ -796,7 +796,7 @@ el("download").addEventListener("click", async () => {
   const members = sortedMembers(data(), sheet.order).map((member) => ({ ...member }));
   try {
     const XLSX = await getXLSX();
-    writeRosterExport(XLSX, members, sheet.template, sheet.name, makeExport(XLSX, members));
+    await writeRosterExport(XLSX, members, sheet.template, sheet.name, makeExport(XLSX, members));
     if (dirtySheets.get(sheet) === revision) dirtySheets.delete(sheet);
     syncLeaveWarning();
     message(members.length + " members exported. Compare the new workbook against your source.");

@@ -199,7 +199,8 @@ export function sortedMembers(members, order) {
   });
   return ranked.sort((a, b) => a.priority - b.priority
     || (a.priority === 2 ? a.rank - b.rank : 0) || collator.compare(a.base, b.base) || a.number - b.number
-    || (isBureau(a.base) ? Number(isBureauLead(b.member)) - Number(isBureauLead(a.member)) : 0)
+    || (isBureau(a.base) ? Number(isBureauLead(b.member)) - Number(isBureauLead(a.member))
+      || (a.member.sourceRow ?? Infinity) - (b.member.sourceRow ?? Infinity) : 0)
     || collator.compare(a.member.name, b.member.name)).map(({ member }) => member);
 }
 
